@@ -5,7 +5,7 @@ two groups of three, one crown.
 
 - **Frontend** — React + TypeScript (Vite), React Router
 - **Backend** — Rust (Axum), JSON files on disk as the data store
-- **Deploy** — Render, as a single Docker web service
+- **Deploy** — Render, as a free static site
 
 ## Format
 
@@ -39,15 +39,23 @@ broken by Nexus time-to-kill, which this site does not track.
 | `/bracket` | Group tables and fixtures, then the knockout stage and tie-breaks  |
 | `/admin`   | Login-gated console for teams, rosters, and bracket results        |
 
-Every visitor-facing page reads from the API, and the API reads from three JSON
-files. That is the whole data flow — which is why an admin save shows up on all
-the other pages: they share one source of truth.
+Everything the site shows comes from three JSON files. **`backend/data/` is the
+tournament** — the published site is a copy of it.
+
+How those files reach a page depends on where you are running:
 
 ```
-backend/data/tournament.json  ->  GET /api/tournament  ->  /
-backend/data/teams.json       ->  GET /api/teams       ->  /rosters, /bracket
-backend/data/bracket.json     ->  GET /api/bracket     ->  /bracket
+                 development                     published site
+backend/data/*.json                          backend/data/*.json
+      |                                            |  (copied at build time)
+  Rust API  ->  GET /api/teams              /data/teams.json  (a static file)
+      |                                            |
+   the pages                                   the pages
 ```
+
+Locally the Rust API serves them and the admin console can write back. On
+Render there is no server at all: the build copies the same files into the
+published bundle and the pages fetch them directly.
 
 ## Running it locally
 
@@ -77,19 +85,22 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:5173>. Vite proxies `/api` to the Rust server, so the
-client's fetch calls are origin-relative and the same code works in production.
+Open <http://localhost:5173>. Vite proxies `/api` to the Rust server, which is
+what lets the admin console read and write.
 
-### Running the production build locally
+### Previewing the published site
 
-`cargo run` also serves the compiled bundle if one exists, so you can check the
-real thing on a single port:
+A production build behaves like the deployed site: it reads the JSON as static
+files and hides the admin console. You can serve it with no backend at all:
 
 ```bash
-cd frontend && npm run build
-cd ../backend && cargo run
-# everything on http://localhost:8080
+cd frontend
+npm run build     # also copies backend/data into public/data
+npm run preview   # http://localhost:4173
 ```
+
+Stop the Rust server first if it is running, so you can be sure the preview is
+not quietly leaning on it.
 
 ## API
 
@@ -161,29 +172,48 @@ Sessions are held in memory, so restarting the server signs the admin out.
 
 ## Deploying to Render
 
-**You do not need Docker installed to develop, or to deploy.** Render builds the
-image on its own machines from `Dockerfile`. Running Docker locally is only
-useful if you want to test that build before pushing.
+The published site is a **static site**: no server, no cold starts, nothing to
+keep awake, free. Render builds the React bundle and publishes the tournament
+JSON alongside it.
 
-Push to GitHub, then in Render pick **New > Blueprint** and point it at the
-repo. `render.yaml` defines one Docker web service with a 1 GB disk mounted at
-`/data`. Set `TOK_ADMIN_USERNAME` and `TOK_ADMIN_PASSWORD` in the Render
-dashboard — the blueprint marks them `sync: false` so they are never committed.
+In Render choose **New > Blueprint** and point it at this repo. `render.yaml`
+does the rest — there is nothing to configure and no environment variables to
+set, because there are no secrets in play on the published site.
 
-**The disk matters.** Render's filesystem is otherwise ephemeral, so without it
-every admin save would be wiped on the next deploy or restart. The disk starts
-empty and is seeded on first boot from the copies baked into the image. A
-persistent disk requires a paid instance type; on a free instance, drop the
-`disk:` block and treat the committed JSON files as the real data, edited by
-hand and redeployed.
+Two consequences worth being clear about:
 
-> The Docker build has not been run end to end yet — it was written against a
-> machine with no Docker daemon available. Worth one `docker build .` before you
-> trust a deploy.
+- **The admin console does not work on the live site.** There is no server
+  there to log into, so `/admin` says so and the nav link is hidden. The
+  console is a local tool.
+- **Nothing on the site can be changed from a browser.** Every edit is a commit.
 
-If you would rather avoid Docker entirely, the alternative is two Render
-services — a Static Site for the React bundle plus a Web Service for the Rust
-API — with the static site rewriting `/api/*` to the API service.
+### Editing the tournament
+
+1. Run it locally (`cargo run` in `backend/`, `npm run dev` in `frontend/`).
+2. Open <http://localhost:5173/admin>, sign in, and make your changes — add
+   teams, fill rosters, record results.
+3. Those writes land in `backend/data/*.json`. Commit and push them:
+
+   ```bash
+   git add backend/data
+   git commit -m "Record the Group A results"
+   git push
+   ```
+
+4. Render redeploys automatically. The change is live in a minute or two.
+
+Tournament details that have no admin editor yet — `location`, `prize`,
+`about` and `rules` — are edited directly in `backend/data/tournament.json`
+and published the same way.
+
+### If you ever want live admin saves
+
+Point `render.yaml` at the `Dockerfile` instead (it builds the Rust server and
+serves the bundle itself), switch the service to `runtime: docker`, and add a
+disk mounted at `/data` with `TOK_DATA_DIR=/data`. Set `TOK_ADMIN_USERNAME`
+and `TOK_ADMIN_PASSWORD` in the dashboard. A persistent disk needs a paid
+instance type — without one the filesystem resets on every restart and the
+saves disappear, which is exactly why the site is static today.
 
 ## Project layout
 
@@ -200,6 +230,8 @@ backend/
       admin.rs       login plus the team, roster, and bracket editors
   data/              the tournament itself, as three JSON files
 frontend/
+  scripts/
+    sync-data.mjs    copies backend/data into public/ for the static build
   public/roles/      the five lane icons (webp)
   src/
     types.ts         mirrors backend/src/models.rs, plus standings derivation

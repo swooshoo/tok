@@ -4,6 +4,7 @@
 // production the Rust server serves this bundle, so there is no base URL to
 // configure.
 
+import { STATIC_BUILD } from '../config'
 import type { Bracket, Match, Player, Role, Team, Tournament } from '../types'
 
 export class ApiError extends Error {
@@ -88,11 +89,39 @@ export interface PlayerInput {
   isCaptain: boolean
 }
 
+/**
+ * Reads one of the three data files.
+ *
+ * In a static build these are published as `/data/<name>.json` (copied out of
+ * `backend/data` at build time by scripts/sync-data.mjs). In development the
+ * Rust API serves the same content at `/api/<name>`, so the admin console can
+ * write to it.
+ */
+async function readData<T>(name: string, signal?: AbortSignal): Promise<T> {
+  if (!STATIC_BUILD) return request<T>(`/${name}`, { signal })
+
+  let response: Response
+  try {
+    response = await fetch(`/data/${name}.json`, { signal })
+  } catch (cause) {
+    if (signal?.aborted) throw cause
+    throw new ApiError(0, 'Could not load the tournament data.')
+  }
+  if (!response.ok) {
+    throw new ApiError(response.status, 'Could not load the tournament data.')
+  }
+  try {
+    return (await response.json()) as T
+  } catch {
+    throw new ApiError(0, 'The tournament data could not be read.')
+  }
+}
+
 export const api = {
   // --- public reads ---
-  tournament: (signal?: AbortSignal) => request<Tournament>('/tournament', { signal }),
-  teams: (signal?: AbortSignal) => request<Team[]>('/teams', { signal }),
-  bracket: (signal?: AbortSignal) => request<Bracket>('/bracket', { signal }),
+  tournament: (signal?: AbortSignal) => readData<Tournament>('tournament', signal),
+  teams: (signal?: AbortSignal) => readData<Team[]>('teams', signal),
+  bracket: (signal?: AbortSignal) => readData<Bracket>('bracket', signal),
 
   // --- auth ---
   login: (username: string, password: string) =>

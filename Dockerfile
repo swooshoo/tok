@@ -1,5 +1,10 @@
+# NOT USED BY THE CURRENT DEPLOYMENT. render.yaml publishes a static site, so
+# nothing builds this today. It is kept because it is the whole web-service
+# path: if the tournament ever needs the admin console to save on the live
+# site, point render.yaml at this file and add a disk (see the README).
+#
 # Multi-stage build: compile the React bundle, compile the Rust server, then
-# ship a small runtime image that serves both. This is what Render builds.
+# ship a small runtime image that serves both.
 
 # --- stage 1: React bundle -------------------------------------------------
 FROM node:22-slim AS frontend

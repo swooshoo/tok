@@ -3,6 +3,7 @@ import { useCallback, useState, type FormEvent } from 'react'
 import { ApiError, api } from '../api/client'
 import { useResource } from '../api/useResource'
 import { useAuth } from '../auth'
+import { ADMIN_AVAILABLE } from '../config'
 import { Crown } from '../components/icons'
 import { ErrorState, Loading } from '../components/States'
 import type { AdminPanelProps, Notice } from './admin/shared'
@@ -13,9 +14,36 @@ import { TeamsAdmin } from './admin/TeamsAdmin'
 export function AdminPage() {
   const { status } = useAuth()
 
+  // The published site is static files with no server behind them, so there is
+  // nothing here to log into. Say so plainly rather than showing a login form
+  // that can only fail.
+  if (!ADMIN_AVAILABLE) return <AdminUnavailable />
+
   if (status === 'checking') return <Loading what="your session" />
   return (
     <div className="shell">{status === 'signedIn' ? <AdminConsole /> : <LoginForm />}</div>
+  )
+}
+
+function AdminUnavailable() {
+  return (
+    <div className="shell">
+      <div className="card login">
+        <header className="login__head">
+          <Crown size={34} className="login__crown" />
+          <h1 className="login__title">Admin runs locally</h1>
+        </header>
+        <p className="login__note">
+          This site is published as static files, so there is no server here to sign in
+          to. To change the tournament, run the project on your own machine, edit through
+          the admin console there, then commit the updated files in{' '}
+          <code>backend/data/</code> and push — the site redeploys from them.
+        </p>
+        <p className="login__note">
+          The steps are in the project README under <strong>Editing the tournament</strong>.
+        </p>
+      </div>
+    </div>
   )
 }
 

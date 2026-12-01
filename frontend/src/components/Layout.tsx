@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 
+import { ADMIN_AVAILABLE } from '../config'
 import { CrownMark, Menu } from './icons'
 
 const NAV_ITEMS = [
@@ -51,14 +52,17 @@ export function Layout() {
                 {item.label}
               </NavLink>
             ))}
-            <NavLink
-              to="/admin"
-              className={({ isActive }) =>
-                `nav__link nav__link--admin${isActive ? ' is-active' : ''}`
-              }
-            >
-              Admin
-            </NavLink>
+            {/* Only useful where the API runs, i.e. locally. */}
+            {ADMIN_AVAILABLE && (
+              <NavLink
+                to="/admin"
+                className={({ isActive }) =>
+                  `nav__link nav__link--admin${isActive ? ' is-active' : ''}`
+                }
+              >
+                Admin
+              </NavLink>
+            )}
           </nav>
         </div>
       </header>
