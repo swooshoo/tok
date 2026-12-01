@@ -19,6 +19,11 @@ Group B (3 teams) ─ round robin, Bo1 ─┘                   ├─ Final (Bo
 Each group plays a three-game round robin. The top two in each group play that
 group's semifinal, and each semifinal winner goes to the final.
 
+The site ships **empty**: no teams, and a bracket that is all structure and no
+names. The six group fixtures, two semifinals and the final already exist as
+slots, so the admin can assign teams and record results without needing to
+build a bracket first.
+
 Group tables are **derived from recorded match results**, never typed in by
 hand, so the standings cannot drift from what actually happened. When the teams
 either side of the qualifying cut are level on record — three teams at 1–1 is a
@@ -216,11 +221,22 @@ The five lane icons in `frontend/public/roles/` are Riot's position icons. This
 site is a fan project for a private tournament and is not affiliated with or
 endorsed by Riot Games.
 
+## Design
+
+Dark plum ground, gold for anything marking rank or status, Marcellus for
+headings and Inter for everything else. The palette lives as custom properties
+at the top of `styles.css` — changing the theme means changing those tokens, not
+hunting through rules.
+
+Numerals deliberately use the body face: Marcellus and other titling faces draw
+`1` like a Roman numeral, which makes scores and league positions ambiguous.
+
 ## What is next
 
-1. Design pass on the public pages.
-2. An editor for the tournament home page, so `tournament.json` is not hand-edited.
-3. Decide whether reporting a group result should auto-fill the semifinal slots,
+1. An editor for the tournament home page, so `tournament.json` is not hand-edited.
+   `location`, `prize`, `about` and `rules` currently ship blank and are filled
+   in by editing that file.
+2. Decide whether reporting a group result should auto-fill the semifinal slots,
    or stay manual because of the time-to-kill tie-break.
-4. Hash the admin password rather than comparing plaintext, if the URL is ever
-   going to be public.
+3. Hash the admin password rather than comparing plaintext — worth doing before
+   the URL is shared widely.
