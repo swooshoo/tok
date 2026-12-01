@@ -14,18 +14,24 @@ services:
   - type: web
     name: tournament-of-kings
     runtime: static
-    rootDir: frontend
-    buildCommand: npm ci && npm run build
-    staticPublishPath: dist
+
+    # Deliberately NOT using rootDir: frontend. Render skips auto-deploy for
+    # changes outside the root directory, and the tournament data lives in
+    # backend/data — so a results commit would never reach the site. Building
+    # from the repo root means every push deploys.
+    buildCommand: cd frontend && npm ci && npm run build
+    staticPublishPath: frontend/dist
+
     # Client-side routing: /rosters and /bracket are not real files, so every
     # unmatched path has to return index.html and let React Router sort it out.
     routes:
       - type: rewrite
         source: /*
         destination: /index.html
+
     headers:
-      # The data files change on every redeploy, so they must not be cached
-      # as aggressively as the fingerprinted JS and CSS.
+      # The data files are rewritten on every redeploy and are not
+      # fingerprinted, so they must not be cached like the JS and CSS are.
       - path: /data/*
         name: Cache-Control
         value: no-cache
