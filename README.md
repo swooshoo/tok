@@ -3,8 +3,11 @@
 A website for a friendly local League of Legends tournament: six teams of five,
 two groups of three, one crown.
 
+**Starts Saturday 9 January 2027, 9:00 AM PST.**
+
 - **Frontend** — React + TypeScript (Vite), React Router
-- **Backend** — Rust (Axum), JSON files on disk as the data store
+- **Backend** — Rust (Axum), JSON files on disk. Runs locally only; it is the
+  admin tool, not part of the published site.
 - **Deploy** — Render, as a free static site
 
 ## Format
@@ -32,12 +35,12 @@ broken by Nexus time-to-kill, which this site does not track.
 
 ## Pages
 
-| Route      | What it is                                                        |
-| ---------- | ----------------------------------------------------------------- |
-| `/`        | Tournament home — info section, key facts, rules, and links out   |
-| `/rosters` | All six teams, their five lanes, captains, and win–loss records    |
-| `/bracket` | Group tables and fixtures, then the knockout stage and tie-breaks  |
-| `/admin`   | Login-gated console for teams, rosters, and bracket results        |
+| Route      | What it is                                                           |
+| ---------- | -------------------------------------------------------------------- |
+| `/`        | Tournament home — start time, format, and links. Sections with nothing in them yet (about, rules, prize, location) hide themselves rather than showing empty boxes. |
+| `/rosters` | All six teams, their five lanes, captains, and win–loss records       |
+| `/bracket` | Group tables and fixtures, then the knockout stage and tie-breaks     |
+| `/admin`   | Login-gated console for teams, rosters, and results. **Local only** — on the published site this route explains itself and the nav link is hidden. |
 
 Everything the site shows comes from three JSON files. **`backend/data/` is the
 tournament** — the published site is a copy of it.
@@ -59,8 +62,10 @@ published bundle and the pages fetch them directly.
 
 ## Running it locally
 
-You need **Node 20+** and **Rust 1.85+** (edition 2024). No Docker — see
-[Deploying](#deploying-to-render) for where Docker does and does not come in.
+You need **Node 20+** and **Rust 1.85+** (edition 2024). Docker is not needed
+for development or for deploying; see
+[If you ever want live admin saves](#if-you-ever-want-live-admin-saves) for the
+one path that would use it.
 
 **1. Set the admin credentials.** They are read from a gitignored file:
 
@@ -103,6 +108,10 @@ Stop the Rust server first if it is running, so you can be sure the preview is
 not quietly leaning on it.
 
 ## API
+
+**This API only runs locally.** The published site is static files, so none of
+these endpoints exist there — the pages read `/data/*.json` instead. What
+follows is the local server the admin console talks to.
 
 Public, read-only:
 
@@ -162,13 +171,16 @@ Sessions are held in memory, so restarting the server signs the admin out.
 
 | Variable           | Default            | Purpose                                        |
 | ------------------ | ------------------ | ---------------------------------------------- |
-| `PORT`             | `8080`             | Port to listen on (Render sets this)           |
+| `PORT`             | `8080`             | Port the local server listens on               |
 | `TOK_DATA_DIR`     | `data`             | Where the live JSON data lives                 |
 | `TOK_SEED_DIR`     | same as data dir   | Files copied in if the data dir is missing any |
-| `TOK_STATIC_DIR`   | `../frontend/dist` | Compiled React bundle to serve                 |
+| `TOK_STATIC_DIR`   | `../frontend/dist` | Bundle to serve, if one has been built         |
 | `TOK_SECRETS_FILE` | `secrets.toml`     | Admin credentials file                         |
 | `TOK_ALLOW_CORS`   | on in debug builds | Permissive CORS, for the Vite dev server       |
 | `RUST_LOG`         | `tok_backend=info` | Log filter                                     |
+
+`TOK_DATA_DIR`, `TOK_SEED_DIR` and `TOK_STATIC_DIR` only matter for the Docker
+web-service path below. Running locally, the defaults are right.
 
 ## Deploying to Render
 
@@ -218,6 +230,8 @@ saves disappear, which is exactly why the site is static today.
 ## Project layout
 
 ```
+render.yaml          the static-site blueprint Render reads
+Dockerfile           unused; the web-service path, kept for reference
 backend/
   src/
     main.rs          server setup, routing, static file serving
@@ -228,12 +242,14 @@ backend/
     routes/
       public.rs      GET tournament / teams / bracket
       admin.rs       login plus the team, roster, and bracket editors
-  data/              the tournament itself, as three JSON files
+  data/              THE TOURNAMENT. Three JSON files, the source of truth
+                     for both the local server and the published site.
 frontend/
   scripts/
     sync-data.mjs    copies backend/data into public/ for the static build
   public/roles/      the five lane icons (webp)
   src/
+    config.ts        whether this build reads the API or static files
     types.ts         mirrors backend/src/models.rs, plus standings derivation
     auth.tsx         admin session context
     api/
@@ -270,5 +286,7 @@ Numerals deliberately use the body face: Marcellus and other titling faces draw
    in by editing that file.
 2. Decide whether reporting a group result should auto-fill the semifinal slots,
    or stay manual because of the time-to-kill tie-break.
-3. Hash the admin password rather than comparing plaintext — worth doing before
-   the URL is shared widely.
+3. Hash the admin password rather than comparing plaintext. This matters much
+   less than it did when a web service was planned: the login now only exists
+   on `localhost`, so the password is never reachable from the internet. It
+   would become important again if the site ever moves back to a web service.
