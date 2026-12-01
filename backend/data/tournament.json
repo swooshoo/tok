@@ -1,0 +1,24 @@
+{
+  "name": "Tournament of Kings",
+  "tagline": "Six houses. One crown. Bring your best five.",
+  "season": "Season I",
+  "status": "upcoming",
+  "startDate": "2027-01-09T17:00:00Z",
+  "location": "",
+  "format": "6 teams · two groups of three · Bo1 groups, Bo3 knockout",
+  "prize": "",
+  "about": [],
+  "rules": [],
+  "links": [
+    {
+      "label": "Rosters",
+      "url": "/rosters",
+      "description": "All six teams and who is playing which lane."
+    },
+    {
+      "label": "Bracket",
+      "url": "/bracket",
+      "description": "Group tables, fixtures, and the knockout stage."
+    }
+  ]
+}

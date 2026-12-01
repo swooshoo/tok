@@ -1,0 +1,519 @@
+/* ==========================================================================
+   Admin console
+   Loaded after styles.css, which owns the theme tokens these refer to.
+   ========================================================================== */
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tab {
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: none;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: -1px;
+}
+
+.tab:hover {
+  color: var(--text);
+}
+
+.tab.is-active {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--accent-bright);
+}
+
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 11px 14px;
+  border-radius: var(--radius);
+  font-size: 14px;
+}
+
+.notice--ok {
+  border: 1px solid var(--win-border);
+  background: var(--win-bg);
+  color: var(--win-text);
+}
+
+.notice--error {
+  border: 1px solid var(--live-border);
+  background: var(--live-bg);
+  color: var(--live-text);
+}
+
+.notice__close {
+  margin-left: auto;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 19px;
+  line-height: 1;
+  opacity: 0.7;
+}
+
+.notice__close:hover {
+  opacity: 1;
+}
+
+.panel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.panel-stack__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.panel-stack__title {
+  font-size: 22px;
+}
+
+.panel-stack__sub {
+  margin: 5px 0 0;
+  font-size: 14px;
+  color: var(--text-muted);
+  max-width: 68ch;
+}
+
+.admin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.admin-list > li {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.admin-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+}
+
+.admin-row__crest {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--team-color, var(--border-strong)) 55%, transparent);
+  background: color-mix(in srgb, var(--team-color, var(--surface-3)) var(--crest-mix), var(--crest-base));
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--crest-text);
+}
+
+.admin-row__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.admin-row__title {
+  display: block;
+  font-family: var(--display);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.admin-row__meta {
+  display: block;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.admin-row__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.btn--sm {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.btn--danger:hover:not(:disabled) {
+  border-color: var(--live-border);
+  background: var(--live-bg);
+  color: var(--live-text);
+}
+
+/* --- forms --------------------------------------------------------------- */
+
+.admin-form {
+  padding: 16px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-deep);
+}
+
+.admin-form__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.field--narrow {
+  max-width: 190px;
+}
+
+.field--wide {
+  grid-column: 1 / -1;
+}
+
+.admin-form__foot {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.color-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.color-field input[type="color"] {
+  width: 46px;
+  height: 38px;
+  padding: 3px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-deep);
+  cursor: pointer;
+}
+
+.color-field__value {
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.checkbox input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+
+.checkbox__hint {
+  font-size: 12.5px;
+  color: var(--text-dim);
+}
+
+.lane-readout {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 13px;
+  border-radius: var(--radius);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg-deep);
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+/* --- roster editor ------------------------------------------------------- */
+
+.team-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.team-chip {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px 8px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.team-chip:hover {
+  color: var(--text);
+}
+
+.team-chip.is-active {
+  border-color: color-mix(in srgb, var(--team-color, var(--accent)) 70%, transparent);
+  background: color-mix(in srgb, var(--team-color, var(--accent)) 16%, var(--surface));
+  color: var(--text);
+}
+
+.team-chip__tag {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 24px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--team-color, var(--surface-3)) var(--crest-mix), var(--crest-base));
+  font-family: var(--display);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--crest-text);
+}
+
+.team-chip__count {
+  font-size: 11.5px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.roster-edit {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.roster-edit__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--team-color) 15%, transparent),
+    transparent 70%
+  );
+}
+
+.roster-edit__name {
+  font-size: 18px;
+}
+
+.roster-edit__meta {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.slot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.slot-list > li + li {
+  border-top: 1px solid var(--border);
+}
+
+/* Hatching marks a lane nobody is playing yet. */
+.slot-list > li.is-empty .slot {
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 9px,
+    var(--hatch) 9px,
+    var(--hatch) 18px
+  );
+}
+
+.slot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 16px;
+}
+
+.slot__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.slot__name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 14.5px;
+}
+
+.slot__meta {
+  display: block;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.slot__empty {
+  font-size: 13.5px;
+  color: var(--text-dim);
+  font-style: italic;
+}
+
+/* --- bracket editor ------------------------------------------------------ */
+
+.edit-group {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--group-color, var(--border-strong));
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.edit-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.edit-group__name {
+  font-size: 17px;
+}
+
+.edit-group__standings {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.edit-match {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+}
+
+.edit-match + .edit-match {
+  border-top: 1px solid var(--border);
+}
+
+.edit-match__id {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 54px;
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.edit-match__id span {
+  font-family: var(--body);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.edit-match__sides {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 260px;
+}
+
+.edit-match__side {
+  display: flex;
+  gap: 8px;
+}
+
+.edit-match__side select {
+  flex: 1;
+  min-width: 0;
+}
+
+.edit-match__score {
+  width: 62px;
+  text-align: center;
+}
+
+.edit-match__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.inline-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.inline-field > span {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+/* Shared control styling for the admin's selects and number inputs. */
+select,
+input[type="number"] {
+  padding: 9px 11px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-deep);
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+}
+
+select:focus,
+input[type="number"]:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+select:disabled {
+  opacity: 0.5;
+}
+
+@media (max-width: 620px) {
+  .edit-match__controls {
+    width: 100%;
+  }
+
+  .admin-row {
+    flex-wrap: wrap;
+  }
+}

@@ -1,0 +1,226 @@
+# Tournament of Kings
+
+A website for a friendly local League of Legends tournament: six teams of five,
+two groups of three, one crown.
+
+- **Frontend** — React + TypeScript (Vite), React Router
+- **Backend** — Rust (Axum), JSON files on disk as the data store
+- **Deploy** — Render, as a single Docker web service
+
+## Format
+
+```
+Group A (3 teams) ─ round robin, Bo1 ─┐
+                                      ├─ Semifinal (Bo3) ─┐
+Group B (3 teams) ─ round robin, Bo1 ─┘                   ├─ Final (Bo3) ─ Crown
+                                       Semifinal (Bo3) ───┘
+```
+
+Each group plays a three-game round robin. The top two in each group play that
+group's semifinal, and each semifinal winner goes to the final.
+
+Group tables are **derived from recorded match results**, never typed in by
+hand, so the standings cannot drift from what actually happened. When the teams
+either side of the qualifying cut are level on record — three teams at 1–1 is a
+real possibility here — the site highlights nobody and says so: that tie is
+broken by Nexus time-to-kill, which this site does not track.
+
+## Pages
+
+| Route      | What it is                                                        |
+| ---------- | ----------------------------------------------------------------- |
+| `/`        | Tournament home — info section, key facts, rules, and links out   |
+| `/rosters` | All six teams, their five lanes, captains, and win–loss records    |
+| `/bracket` | Group tables and fixtures, then the knockout stage and tie-breaks  |
+| `/admin`   | Login-gated console for teams, rosters, and bracket results        |
+
+Every visitor-facing page reads from the API, and the API reads from three JSON
+files. That is the whole data flow — which is why an admin save shows up on all
+the other pages: they share one source of truth.
+
+```
+backend/data/tournament.json  ->  GET /api/tournament  ->  /
+backend/data/teams.json       ->  GET /api/teams       ->  /rosters, /bracket
+backend/data/bracket.json     ->  GET /api/bracket     ->  /bracket
+```
+
+## Running it locally
+
+You need **Node 20+** and **Rust 1.85+** (edition 2024). No Docker — see
+[Deploying](#deploying-to-render) for where Docker does and does not come in.
+
+**1. Set the admin credentials.** They are read from a gitignored file:
+
+```bash
+cd backend
+cp secrets.example.toml secrets.toml
+# then edit secrets.toml and pick a username and password
+```
+
+**2. Start the Rust API** (port 8080):
+
+```bash
+cd backend
+cargo run
+```
+
+**3. Start the Vite dev server** (port 5173) in a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open <http://localhost:5173>. Vite proxies `/api` to the Rust server, so the
+client's fetch calls are origin-relative and the same code works in production.
+
+### Running the production build locally
+
+`cargo run` also serves the compiled bundle if one exists, so you can check the
+real thing on a single port:
+
+```bash
+cd frontend && npm run build
+cd ../backend && cargo run
+# everything on http://localhost:8080
+```
+
+## API
+
+Public, read-only:
+
+| Method | Path              | Returns                             |
+| ------ | ----------------- | ----------------------------------- |
+| `GET`  | `/api/health`     | `{"status":"ok"}`                   |
+| `GET`  | `/api/tournament` | Tournament info and rules           |
+| `GET`  | `/api/teams`      | All teams with rosters              |
+| `GET`  | `/api/bracket`    | Groups, knockout rounds, tie-breaks |
+
+Admin — `login` issues a bearer token; every other admin route requires
+`Authorization: Bearer <token>`:
+
+| Method   | Path                                        | Does                             |
+| -------- | ------------------------------------------- | -------------------------------- |
+| `POST`   | `/api/admin/login`                          | Issue a token                    |
+| `POST`   | `/api/admin/logout`                         | Revoke the current token         |
+| `GET`    | `/api/admin/session`                        | Check a token is still good      |
+| `POST`   | `/api/admin/teams`                          | Create a team                    |
+| `PUT`    | `/api/admin/teams/{id}`                     | Update a team                    |
+| `DELETE` | `/api/admin/teams/{id}`                     | Delete a team, scrub it from the bracket |
+| `POST`   | `/api/admin/teams/{id}/players`             | Add a player to a lane           |
+| `PUT`    | `/api/admin/teams/{id}/players/{player_id}` | Update a player                  |
+| `DELETE` | `/api/admin/teams/{id}/players/{player_id}` | Remove a player                  |
+| `PUT`    | `/api/admin/bracket/matches/{match_id}`     | Replace one match, wherever it lives |
+| `PUT`    | `/api/admin/bracket`                        | Replace the whole bracket        |
+
+Editing the tournament home page (`/api/admin/tournament`) is **not built yet** —
+edit `backend/data/tournament.json` by hand for now.
+
+### What the backend refuses
+
+Validation lives in `backend/src/routes/admin.rs`, so a bad edit never reaches
+the data files:
+
+- Team tags must be 2–4 alphanumeric characters, and unique; so must team names
+- Colours must be hex (`#c0392b`)
+- One player per lane per team, and ticking a new captain clears the old one
+- A match winner must be one of the two teams actually playing it
+- A match marked Final needs a winner
+- A Bo*N* cannot be won with more than `ceil(N/2)` games
+- Deleting a team removes it from every group and match it appeared in
+
+Admin writes are serialised behind a mutex, since each one is a read-modify-write
+of a whole data file.
+
+## Admin credentials
+
+There is no sign-up. Credentials come from, in order of precedence:
+
+1. `TOK_ADMIN_USERNAME` and `TOK_ADMIN_PASSWORD` environment variables
+2. `backend/secrets.toml` (gitignored), or wherever `TOK_SECRETS_FILE` points
+
+Sessions are held in memory, so restarting the server signs the admin out.
+
+## Configuration
+
+| Variable           | Default            | Purpose                                        |
+| ------------------ | ------------------ | ---------------------------------------------- |
+| `PORT`             | `8080`             | Port to listen on (Render sets this)           |
+| `TOK_DATA_DIR`     | `data`             | Where the live JSON data lives                 |
+| `TOK_SEED_DIR`     | same as data dir   | Files copied in if the data dir is missing any |
+| `TOK_STATIC_DIR`   | `../frontend/dist` | Compiled React bundle to serve                 |
+| `TOK_SECRETS_FILE` | `secrets.toml`     | Admin credentials file                         |
+| `TOK_ALLOW_CORS`   | on in debug builds | Permissive CORS, for the Vite dev server       |
+| `RUST_LOG`         | `tok_backend=info` | Log filter                                     |
+
+## Deploying to Render
+
+**You do not need Docker installed to develop, or to deploy.** Render builds the
+image on its own machines from `Dockerfile`. Running Docker locally is only
+useful if you want to test that build before pushing.
+
+Push to GitHub, then in Render pick **New > Blueprint** and point it at the
+repo. `render.yaml` defines one Docker web service with a 1 GB disk mounted at
+`/data`. Set `TOK_ADMIN_USERNAME` and `TOK_ADMIN_PASSWORD` in the Render
+dashboard — the blueprint marks them `sync: false` so they are never committed.
+
+**The disk matters.** Render's filesystem is otherwise ephemeral, so without it
+every admin save would be wiped on the next deploy or restart. The disk starts
+empty and is seeded on first boot from the copies baked into the image. A
+persistent disk requires a paid instance type; on a free instance, drop the
+`disk:` block and treat the committed JSON files as the real data, edited by
+hand and redeployed.
+
+> The Docker build has not been run end to end yet — it was written against a
+> machine with no Docker daemon available. Worth one `docker build .` before you
+> trust a deploy.
+
+If you would rather avoid Docker entirely, the alternative is two Render
+services — a Static Site for the React bundle plus a Web Service for the Rust
+API — with the static site rewriting `/api/*` to the API service.
+
+## Project layout
+
+```
+backend/
+  src/
+    main.rs          server setup, routing, static file serving
+    models.rs        data shapes, shared with the client via camelCase JSON
+    store.rs         JSON file store, in-memory cache, atomic writes, seeding
+    secrets.rs       admin credentials loading
+    session.rs       in-memory bearer tokens
+    routes/
+      public.rs      GET tournament / teams / bracket
+      admin.rs       login plus the team, roster, and bracket editors
+  data/              the tournament itself, as three JSON files
+frontend/
+  public/roles/      the five lane icons (webp)
+  src/
+    types.ts         mirrors backend/src/models.rs, plus standings derivation
+    auth.tsx         admin session context
+    api/
+      client.ts      fetch wrapper, typed endpoints
+      useResource.ts load-on-mount hook with abort handling
+    components/      Layout (nav + footer), icons, RoleIcon, loading/error states
+    pages/
+      TournamentPage.tsx  RostersPage.tsx  BracketPage.tsx  AdminPage.tsx
+      admin/         TeamsAdmin, RostersAdmin, BracketAdmin, shared types
+    styles.css       theme and public pages
+    styles-admin.css admin console
+```
+
+## Assets
+
+The five lane icons in `frontend/public/roles/` are Riot's position icons. This
+site is a fan project for a private tournament and is not affiliated with or
+endorsed by Riot Games.
+
+## What is next
+
+1. Design pass on the public pages.
+2. An editor for the tournament home page, so `tournament.json` is not hand-edited.
+3. Decide whether reporting a group result should auto-fill the semifinal slots,
+   or stay manual because of the time-to-kill tie-break.
+4. Hash the admin password rather than comparing plaintext, if the URL is ever
+   going to be public.

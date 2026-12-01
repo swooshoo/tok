@@ -1,0 +1,32 @@
+# Render blueprint — one Docker web service that serves both the API and the
+# React bundle, with a persistent disk for the tournament data.
+#
+# To deploy: push this repo to GitHub, then in Render choose
+# New > Blueprint and point it at the repo.
+#
+# After the first deploy, set the admin credentials in the Render dashboard
+# (Environment > Environment Variables). They are marked sync:false below so
+# they are never stored in git.
+
+services:
+  - type: web
+    name: tournament-of-kings
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter # a persistent disk requires a paid instance type
+    healthCheckPath: /api/health
+    envVars:
+      - key: TOK_ADMIN_USERNAME
+        sync: false
+      - key: TOK_ADMIN_PASSWORD
+        sync: false
+      # Where the live tournament data lives — must match the disk mount below.
+      - key: TOK_DATA_DIR
+        value: /data
+      # Quieten the default request tracing a little in production.
+      - key: RUST_LOG
+        value: tok_backend=info,tower_http=warn
+    disk:
+      name: tournament-data
+      mountPath: /data
+      sizeGB: 1

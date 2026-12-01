@@ -1,0 +1,25 @@
+# --- secrets ---------------------------------------------------------------
+# Admin credentials are edited by hand and must never be committed.
+backend/secrets.toml
+secrets.toml
+.env
+.env.local
+
+# --- rust ------------------------------------------------------------------
+backend/target/
+
+# --- node ------------------------------------------------------------------
+node_modules/
+frontend/dist/
+*.local
+
+# --- editors / os ----------------------------------------------------------
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# --- logs ------------------------------------------------------------------
+*.log
+npm-debug.log*
