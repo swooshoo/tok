@@ -1,9 +1,5 @@
 {
   "format": "Two groups of three · round robin (Bo1) · semifinals and final (Bo3)",
-  "notes": [
-    "In the event of a three-way tie, the fastest time-to-kill on Nexus automatically qualifies. The other two teams play an elimination match.",
-    "Tentative: we may use the slowest time-to-kill on Nexus to decide an elimination outright, so no elimination match is needed."
-  ],
   "groups": [
     {
       "id": "group-a",
@@ -14,52 +10,52 @@
           "id": "a1",
           "bestOf": 1,
           "scheduledFor": null,
-          "state": "pending",
+          "state": "complete",
           "sideA": {
-            "teamId": null,
-            "placeholder": "Team 1",
-            "score": 0
+            "teamId": "billibilli-gaming",
+            "placeholder": null,
+            "score": 1
           },
           "sideB": {
-            "teamId": null,
-            "placeholder": "Team 2",
+            "teamId": "hanwha-life-esports",
+            "placeholder": null,
             "score": 0
           },
-          "winnerTeamId": null
+          "winnerTeamId": "billibilli-gaming"
         },
         {
           "id": "a2",
           "bestOf": 1,
           "scheduledFor": null,
-          "state": "pending",
+          "state": "complete",
           "sideA": {
-            "teamId": null,
-            "placeholder": "Team 2",
+            "teamId": "geng-esports",
+            "placeholder": null,
             "score": 0
           },
           "sideB": {
-            "teamId": null,
-            "placeholder": "Team 3",
-            "score": 0
+            "teamId": "billibilli-gaming",
+            "placeholder": null,
+            "score": 1
           },
-          "winnerTeamId": null
+          "winnerTeamId": "billibilli-gaming"
         },
         {
           "id": "a3",
           "bestOf": 1,
           "scheduledFor": null,
-          "state": "pending",
+          "state": "complete",
           "sideA": {
-            "teamId": null,
-            "placeholder": "Team 1",
+            "teamId": "hanwha-life-esports",
+            "placeholder": null,
             "score": 0
           },
           "sideB": {
-            "teamId": null,
-            "placeholder": "Team 3",
-            "score": 0
+            "teamId": "geng-esports",
+            "placeholder": null,
+            "score": 1
           },
-          "winnerTeamId": null
+          "winnerTeamId": "geng-esports"
         }
       ]
     },
@@ -72,52 +68,52 @@
           "id": "b1",
           "bestOf": 1,
           "scheduledFor": null,
-          "state": "pending",
+          "state": "complete",
           "sideA": {
-            "teamId": null,
-            "placeholder": "Team 4",
-            "score": 0
+            "teamId": "t1",
+            "placeholder": null,
+            "score": 1
           },
           "sideB": {
-            "teamId": null,
-            "placeholder": "Team 5",
+            "teamId": "damwon-kia-gaming",
+            "placeholder": null,
             "score": 0
           },
-          "winnerTeamId": null
+          "winnerTeamId": "t1"
         },
         {
           "id": "b2",
           "bestOf": 1,
           "scheduledFor": null,
-          "state": "pending",
+          "state": "complete",
           "sideA": {
-            "teamId": null,
-            "placeholder": "Team 5",
-            "score": 0
+            "teamId": "damwon-kia-gaming",
+            "placeholder": null,
+            "score": 1
           },
           "sideB": {
-            "teamId": null,
-            "placeholder": "Team 6",
+            "teamId": "optic-gaming",
+            "placeholder": null,
             "score": 0
           },
-          "winnerTeamId": null
+          "winnerTeamId": "damwon-kia-gaming"
         },
         {
           "id": "b3",
           "bestOf": 1,
           "scheduledFor": null,
-          "state": "pending",
+          "state": "complete",
           "sideA": {
-            "teamId": null,
-            "placeholder": "Team 4",
+            "teamId": "optic-gaming",
+            "placeholder": null,
             "score": 0
           },
           "sideB": {
-            "teamId": null,
-            "placeholder": "Team 6",
-            "score": 0
+            "teamId": "t1",
+            "placeholder": null,
+            "score": 1
           },
-          "winnerTeamId": null
+          "winnerTeamId": "t1"
         }
       ]
     }
@@ -131,35 +127,35 @@
           "id": "sf1",
           "bestOf": 3,
           "scheduledFor": null,
-          "state": "pending",
+          "state": "complete",
           "sideA": {
-            "teamId": null,
-            "placeholder": "Group A · 1st",
-            "score": 0
+            "teamId": "billibilli-gaming",
+            "placeholder": null,
+            "score": 1
           },
           "sideB": {
-            "teamId": null,
-            "placeholder": "Group A · 2nd",
-            "score": 0
+            "teamId": "t1",
+            "placeholder": null,
+            "score": 2
           },
-          "winnerTeamId": null
+          "winnerTeamId": "t1"
         },
         {
           "id": "sf2",
           "bestOf": 3,
           "scheduledFor": null,
-          "state": "pending",
+          "state": "complete",
           "sideA": {
-            "teamId": null,
-            "placeholder": "Group B · 1st",
-            "score": 0
+            "teamId": "geng-esports",
+            "placeholder": null,
+            "score": 1
           },
           "sideB": {
-            "teamId": null,
-            "placeholder": "Group B · 2nd",
-            "score": 0
+            "teamId": "damwon-kia-gaming",
+            "placeholder": null,
+            "score": 2
           },
-          "winnerTeamId": null
+          "winnerTeamId": "damwon-kia-gaming"
         }
       ]
     },
@@ -171,20 +167,24 @@
           "id": "f1",
           "bestOf": 3,
           "scheduledFor": null,
-          "state": "pending",
+          "state": "complete",
           "sideA": {
-            "teamId": null,
-            "placeholder": "Winner of SF1",
-            "score": 0
+            "teamId": "t1",
+            "placeholder": null,
+            "score": 1
           },
           "sideB": {
-            "teamId": null,
-            "placeholder": "Winner of SF2",
-            "score": 0
+            "teamId": "damwon-kia-gaming",
+            "placeholder": null,
+            "score": 2
           },
-          "winnerTeamId": null
+          "winnerTeamId": "damwon-kia-gaming"
         }
       ]
     }
+  ],
+  "notes": [
+    "In the event of a three-way tie, the fastest time-to-kill on Nexus automatically qualifies. The other two teams play an elimination match.",
+    "Tentative: we may use the slowest time-to-kill on Nexus to decide an elimination outright, so no elimination match is needed."
   ]
 }

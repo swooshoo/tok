@@ -1,1 +1,144 @@
-[]
+[
+  {
+    "id": "billibilli-gaming",
+    "name": "BILLIBILLI GAMING",
+    "tag": "BLG",
+    "color": "#61caff",
+    "motto": "",
+    "wins": 0,
+    "losses": 0,
+    "players": [
+      {
+        "id": "blg-bin",
+        "displayName": "Bin",
+        "summonerName": "Bin",
+        "role": "top",
+        "rank": "Challenger",
+        "isCaptain": false
+      },
+      {
+        "id": "blg-xun",
+        "displayName": "Xun",
+        "summonerName": "XUN",
+        "role": "jungle",
+        "rank": "Challenger",
+        "isCaptain": false
+      },
+      {
+        "id": "blg-knight",
+        "displayName": "Knight",
+        "summonerName": "KNIGHT",
+        "role": "mid",
+        "rank": "Challenger",
+        "isCaptain": true
+      },
+      {
+        "id": "blg-do-hyeon",
+        "displayName": "Do-Hyeon",
+        "summonerName": "VIPER",
+        "role": "bot",
+        "rank": "Challenger",
+        "isCaptain": false
+      },
+      {
+        "id": "blg-on",
+        "displayName": "ON",
+        "summonerName": "ON",
+        "role": "support",
+        "rank": "Challenger",
+        "isCaptain": false
+      }
+    ]
+  },
+  {
+    "id": "hanwha-life-esports",
+    "name": "Hanwha Life Esports",
+    "tag": "HLE",
+    "color": "#ff7b00",
+    "motto": "",
+    "wins": 0,
+    "losses": 0,
+    "players": []
+  },
+  {
+    "id": "geng-esports",
+    "name": "GenG Esports",
+    "tag": "GEN",
+    "color": "#d9b45a",
+    "motto": "",
+    "wins": 0,
+    "losses": 0,
+    "players": []
+  },
+  {
+    "id": "optic-gaming",
+    "name": "OpTiC Gaming",
+    "tag": "OPT",
+    "color": "#00b825",
+    "motto": "",
+    "wins": 0,
+    "losses": 0,
+    "players": []
+  },
+  {
+    "id": "t1",
+    "name": "T1",
+    "tag": "T1",
+    "color": "#f62323",
+    "motto": "",
+    "wins": 0,
+    "losses": 0,
+    "players": [
+      {
+        "id": "t1-woo-je",
+        "displayName": "Woo-je",
+        "summonerName": "Zeus",
+        "role": "top",
+        "rank": "Challenger",
+        "isCaptain": false
+      },
+      {
+        "id": "t1-calvin",
+        "displayName": "calvin",
+        "summonerName": "ONER",
+        "role": "jungle",
+        "rank": "Challenger",
+        "isCaptain": false
+      },
+      {
+        "id": "t1-demon-king",
+        "displayName": "demon king",
+        "summonerName": "Faker",
+        "role": "mid",
+        "rank": "Challenger",
+        "isCaptain": true
+      },
+      {
+        "id": "t1-paker",
+        "displayName": "paker",
+        "summonerName": "Peyz",
+        "role": "bot",
+        "rank": "Challenger",
+        "isCaptain": false
+      },
+      {
+        "id": "t1-minseok",
+        "displayName": "Minseok",
+        "summonerName": "Keria",
+        "role": "support",
+        "rank": "Challenger",
+        "isCaptain": false
+      }
+    ]
+  },
+  {
+    "id": "damwon-kia-gaming",
+    "name": "DamWon KIA Gaming",
+    "tag": "DWG",
+    "color": "#00e1ff",
+    "motto": "",
+    "wins": 0,
+    "losses": 0,
+    "players": []
+  }
+]
