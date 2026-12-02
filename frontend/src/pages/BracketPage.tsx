@@ -2,7 +2,8 @@ import type { CSSProperties } from 'react'
 
 import { api } from '../api/client'
 import { useResource } from '../api/useResource'
-import { Crown } from '../components/icons'
+import { Crown, CrownMark } from '../components/icons'
+import { TeamCard } from '../components/TeamCard'
 import { Empty, ErrorState, Loading } from '../components/States'
 import {
   MATCH_STATE_LABELS,
@@ -49,11 +50,7 @@ export function BracketPage() {
   return (
     <div className="shell">
       <header className="page__head">
-        <div>
-          <p className="eyebrow">Bracket</p>
-          <h1 className="page__title">The Road to the Crown</h1>
-          <p className="page__sub">{bracket.format}.</p>
-        </div>
+        <h1 className="page__title page__title--lg">The Road to the Crown</h1>
       </header>
 
       {bracket.groups.length === 0 && bracket.rounds.length === 0 ? (
@@ -102,12 +99,32 @@ export function BracketPage() {
                     </section>
                   ))}
 
-                  <div className="crown-slot">
-                    <Crown size={30} className="crown-slot__crown" />
-                    <span className="crown-slot__label">Champion</span>
-                    <span className="crown-slot__value">
-                      {champion?.name ?? 'To be crowned'}
-                    </span>
+                  {/* Built like a round column, with a blank header the same
+                      height, so the slot centres on the same line as the
+                      final beside it. */}
+                  <div className="champion-col">
+                    <div className="round__head round__head--blank" aria-hidden>
+                      <h3 className="round__name">&nbsp;</h3>
+                      <span className="round__count">&nbsp;</span>
+                    </div>
+                    <div className="round__matches">
+                      {champion ? (
+                        // Crowned: the slot fills with the winner's own card.
+                        <div className="crown-slot is-crowned">
+                          <div className="crown-slot__banner">
+                            <CrownMark size={18} />
+                            Champion
+                          </div>
+                          <TeamCard team={withBracketRecord(champion, bracket)} compact />
+                        </div>
+                      ) : (
+                        <div className="crown-slot">
+                          <Crown size={30} className="crown-slot__crown" />
+                          <span className="crown-slot__label">Champion</span>
+                          <span className="crown-slot__value">To be crowned</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -162,9 +179,6 @@ function GroupCard({ group, teamsById }: { group: Group; teamsById: TeamLookup }
       <table className="table">
         <thead>
           <tr>
-            <th scope="col" className="table__rank">
-              #
-            </th>
             <th scope="col">Team</th>
             <th scope="col" className="table__num">
               P
@@ -190,7 +204,6 @@ function GroupCard({ group, teamsById }: { group: Group; teamsById: TeamLookup }
                 className={qualifying ? 'is-qualified' : undefined}
                 style={team ? ({ '--team-color': team.color } as CSSProperties) : undefined}
               >
-                <td className="table__rank">{index + 1}</td>
                 <td>
                   <span className="table__team">
                     <span className="table__tag" aria-hidden>
@@ -293,6 +306,24 @@ function SideRow({
       {isWinner && <span className="sr-only">(winner)</span>}
     </div>
   )
+}
+
+/**
+ * The team with its record counted from this bracket — every completed match
+ * in the groups and the knockout — instead of the record stored on the team.
+ */
+function withBracketRecord(team: Team, bracket: Bracket): Team {
+  let wins = 0
+  let losses = 0
+  const matches = [...bracket.groups, ...bracket.rounds].flatMap((stage) => stage.matches)
+  for (const match of matches) {
+    if (match.state !== 'complete' || !match.winnerTeamId) continue
+    const played = match.sideA.teamId === team.id || match.sideB.teamId === team.id
+    if (!played) continue
+    if (match.winnerTeamId === team.id) wins += 1
+    else losses += 1
+  }
+  return { ...team, wins, losses }
 }
 
 /** The champion is the winner of the last match in the last round. */

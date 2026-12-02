@@ -111,7 +111,8 @@ export const MATCH_STATE_LABELS: Record<MatchState, string> = {
   pending: 'TBD',
   scheduled: 'Scheduled',
   live: 'Live',
-  complete: 'Final',
+  // Not 'Final', which reads as the bracket's final match.
+  complete: 'Complete',
 }
 
 // --- group standings -------------------------------------------------------

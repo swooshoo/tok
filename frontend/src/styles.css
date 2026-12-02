@@ -275,6 +275,10 @@ button {
   font-size: clamp(28px, 4vw, 38px);
 }
 
+.page__title--lg {
+  font-size: clamp(34px, 5vw, 50px);
+}
+
 .page__sub {
   margin: 6px 0 0;
   color: var(--text-muted);
@@ -292,46 +296,47 @@ button {
   border-bottom: 1px solid var(--border);
 }
 
+/* Three columns with equal outer tracks keep the crown on the centre line
+   however many links each side has. */
 .nav__inner {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 20px;
+  gap: 28px;
   height: 66px;
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  margin-right: auto;
-  min-width: 0;
-}
-
-.brand__crown {
-  flex-shrink: 0;
-  color: var(--accent);
-}
-
-.brand__name {
-  font-family: var(--display);
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
-}
-
-.brand__season {
-  font-size: 10px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  white-space: nowrap;
-}
-
-.nav__links {
+.nav__side {
   display: flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
+}
+
+.nav__side--left {
+  justify-content: flex-end;
+}
+
+.nav__side--right {
+  justify-content: flex-start;
+}
+
+.brand {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+}
+
+.brand__crown {
+  color: var(--accent);
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.brand:hover .brand__crown {
+  color: var(--accent-bright);
+  transform: translateY(-2px);
 }
 
 .nav__link {
@@ -354,17 +359,7 @@ button {
 }
 
 .nav__link--admin {
-  margin-left: 8px;
   border: 1px solid var(--border-strong);
-}
-
-.nav__toggle {
-  display: none;
-  padding: 8px 12px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border-strong);
-  background: var(--surface-2);
-  color: var(--text);
 }
 
 /* --- footer -------------------------------------------------------------- */
@@ -434,58 +429,365 @@ button {
    Home / tournament page
    ========================================================================== */
 
+/* One centred column: the name on top, the crown on its pedestal below it,
+   then the hint (or, once the crown is clicked, the start time). */
 .hero {
   position: relative;
-  padding: 56px 0 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0 36px;
+  overflow-x: clip;
+  container-type: inline-size;
   text-align: center;
 }
 
-.hero__crown {
-  color: var(--accent);
-  margin-bottom: 18px;
-}
-
 .hero__title {
-  font-size: clamp(38px, 7vw, 68px);
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.28em;
+  /* Sized to the page width so the whole name fits on one line. */
+  font-size: clamp(34px, 7.6cqi, 96px);
   font-weight: 700;
-  letter-spacing: 0.02em;
-  background: linear-gradient(180deg, #fff8e6 10%, var(--accent) 90%);
+  line-height: 0.9;
+  /* The display face sets tight in caps; 4px more between each letter. */
+  letter-spacing: calc(-0.065em + 4px);
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fff9e9 8%, #dcb85f 58%, #9a7529 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-}
-
-.hero__rule {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin: 20px auto;
-  max-width: 420px;
-  color: var(--accent-deep);
-}
-
-.hero__rule::before,
-.hero__rule::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--accent-deep), transparent);
-}
-
-.hero__tagline {
-  margin: 0 auto;
-  max-width: 54ch;
-  font-size: clamp(16px, 2vw, 19px);
-  color: var(--text-muted);
+  text-wrap: balance;
 }
 
 .hero__meta {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 10px;
-  margin-top: 26px;
+  margin-top: 24px;
+}
+
+/* Shown until the crown is clicked: tells first-time visitors what to do. */
+.hero__hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.hero__hint-touch {
+  display: none;
+}
+
+@media (hover: none) {
+  .hero__hint-pointer {
+    display: none;
+  }
+
+  .hero__hint-touch {
+    display: inline;
+  }
+}
+
+.hero__hint-mark {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 rgba(217, 180, 90, 0.5);
+  animation: hintPulse 1.8s ease-out infinite;
+}
+
+.hero__below {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 72px;
+}
+
+/* The start time the crown reveals, in the title's gold. */
+.hero__date {
+  max-width: 100%;
+  margin: 0;
+  font-family: var(--display);
+  font-size: clamp(20px, 3.3cqi, 44px);
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  background: linear-gradient(180deg, #fff9e9 0%, #dcb85f 55%, #9a7529 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-wrap: balance;
+  animation: dateIn 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) 0.35s both;
+}
+
+.hero__stage {
+  position: relative;
+  width: 100%;
+  height: 460px;
+  isolation: isolate;
+}
+
+.hero__halo {
+  position: absolute;
+  width: 420px;
+  height: 420px;
+  left: 50%;
+  top: 43%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(231, 194, 96, 0.16) 0 8%, transparent 48%),
+    repeating-radial-gradient(circle, rgba(217, 180, 90, 0.12) 0 1px, transparent 1px 32px);
+  opacity: 0.75;
+  mask-image: radial-gradient(circle, #000 0 58%, transparent 72%);
+  transition: opacity 0.4s ease;
+}
+
+.hero.is-crowned .hero__halo {
+  opacity: 1;
+}
+
+/* The crown is the button: it floats idly; the hop runs one level down. */
+.hero__crown {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 178px;
+  width: 300px;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+  color: inherit;
+  transform: translateX(-50%);
+  animation: crownIdle 4.8s ease-in-out infinite;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hero__crown:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 10px;
+}
+
+.hero__crown-hop {
+  position: relative;
+  z-index: 1;
+  display: block;
+  transform-origin: 50% 88%;
+}
+
+.hero__crown-hop.is-hop {
+  animation: crownHop 650ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+
+.hero__crown-hop.is-leap {
+  animation: crownLeap 900ms cubic-bezier(0.25, 0.8, 0.35, 1);
+}
+
+.hero__crown-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 18px 18px rgba(0, 0, 0, 0.45));
+  transition: filter 0.25s ease;
+}
+
+.hero.is-crowned .hero__crown-svg {
+  filter:
+    drop-shadow(0 18px 18px rgba(0, 0, 0, 0.45))
+    drop-shadow(0 0 22px rgba(242, 215, 147, 0.32));
+}
+
+.hero__crown-shadow {
+  position: absolute;
+  left: 20.5%;
+  bottom: 7%;
+  width: 59%;
+  height: 11%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(5, 4, 10, 0.7), transparent);
+}
+
+.hero__crown-hop.is-hop + .hero__crown-shadow {
+  animation: shadowHop 650ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+
+.hero__crown-hop.is-leap + .hero__crown-shadow {
+  animation: shadowLeap 900ms cubic-bezier(0.25, 0.8, 0.35, 1);
+}
+
+/* Hover only where a real pointer can hover; touch goes straight to the tap. */
+@media (hover: hover) {
+  .hero__crown:hover .hero__crown-svg {
+    filter:
+      drop-shadow(0 18px 18px rgba(0, 0, 0, 0.45))
+      drop-shadow(0 0 26px rgba(242, 215, 147, 0.4));
+  }
+
+  .hero__stage:has(.hero__crown:hover) .hero__halo {
+    animation: haloPulse 1.3s ease-in-out infinite;
+  }
+}
+
+.hero__pedestal {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: 26px;
+  width: 286px;
+  height: 188px;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 30px 20px rgba(0, 0, 0, 0.38));
+}
+
+.hero__pedestal-top {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 238px;
+  height: 56px;
+  transform: translateX(-50%) perspective(600px) rotateX(58deg);
+  border: 1px solid #68606f;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.12), transparent 35%),
+    linear-gradient(180deg, #393542 0%, #24212c 100%);
+  box-shadow: inset 0 0 0 10px #2d2936, inset 0 0 0 11px #4a4554;
+}
+
+.hero__pedestal-neck {
+  position: absolute;
+  left: 50%;
+  top: 38px;
+  width: 178px;
+  height: 92px;
+  transform: translateX(-50%);
+  clip-path: polygon(12% 0, 88% 0, 100% 100%, 0 100%);
+  border: 1px solid #504c59;
+  background:
+    linear-gradient(90deg, #1b1921 0%, #4a4652 18%, #24212b 48%, #484450 82%, #17161d 100%);
+  box-shadow: inset 0 0 28px rgba(255, 255, 255, 0.025);
+}
+
+.hero__pedestal-base {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 286px;
+  height: 64px;
+  transform: translateX(-50%) skewX(-4deg);
+  border: 1px solid #625d69;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.07), transparent 30%),
+    linear-gradient(180deg, #3d3946 0%, #201e27 100%);
+  box-shadow: inset 0 12px 18px rgba(255, 255, 255, 0.025);
+}
+
+/* Header links fade in outward from the crown when it reveals them. */
+.nav__side .nav__link {
+  animation: navIn 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+
+@keyframes crownIdle {
+  0%, 100% { transform: translateX(-50%) translateY(0) rotate(-1deg); }
+  50% { transform: translateX(-50%) translateY(-5px) rotate(1deg); }
+}
+
+/* Starts moving on the first frame, so the hover feels like a reaction. */
+@keyframes crownHop {
+  0% { transform: translateY(0) scale(1); }
+  12% { transform: translateY(0) scale(1.05, 0.93); }
+  45% { transform: translateY(-58px) rotate(-3deg) scale(0.97, 1.04); }
+  74% { transform: translateY(0) rotate(1deg) scale(1.05, 0.93); }
+  88% { transform: translateY(-6px) scale(0.99, 1.01); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+/* The click: a higher leap with a full turn. */
+@keyframes crownLeap {
+  0% { transform: perspective(800px) translateY(0) rotateY(0) scale(1); }
+  12% { transform: perspective(800px) translateY(0) rotateY(0) scale(1.07, 0.9); }
+  50% { transform: perspective(800px) translateY(-104px) rotateY(200deg) scale(1.06); }
+  78% { transform: perspective(800px) translateY(0) rotateY(360deg) scale(1.06, 0.92); }
+  90% { transform: perspective(800px) translateY(-8px) rotateY(360deg) scale(0.99, 1.02); }
+  100% { transform: perspective(800px) translateY(0) rotateY(360deg) scale(1); }
+}
+
+@keyframes shadowHop {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  45% { transform: scale(0.72); opacity: 0.5; }
+  74% { transform: scale(1.06); opacity: 1; }
+}
+
+@keyframes shadowLeap {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.55); opacity: 0.35; }
+  78% { transform: scale(1.08); opacity: 1; }
+}
+
+@keyframes haloPulse {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.8; }
+  50% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; }
+}
+
+@keyframes hintPulse {
+  0% { box-shadow: 0 0 0 0 rgba(217, 180, 90, 0.5); }
+  100% { box-shadow: 0 0 0 10px rgba(217, 180, 90, 0); }
+}
+
+@keyframes dateIn {
+  from { opacity: 0; transform: translateY(12px); letter-spacing: 0.16em; }
+  to { opacity: 1; transform: none; letter-spacing: 0.04em; }
+}
+
+/* Confetti, thrown from the crown on every click after the first. */
+.confetti {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.confetti__piece {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  animation: confettiFly 1.7s cubic-bezier(0.15, 0.6, 0.35, 1) var(--delay, 0ms) forwards;
+}
+
+@keyframes confettiFly {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(0) rotateY(0);
+  }
+  38% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--x1)), calc(-50% + var(--y1))) rotate(calc(var(--spin) * 0.4)) rotateY(180deg);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--x2)), calc(-50% + var(--y2))) rotate(var(--spin)) rotateY(540deg);
+  }
+}
+
+@keyframes navIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
 }
 
 .facts {
@@ -531,53 +833,6 @@ button {
 .section__title {
   font-size: 26px;
   margin-top: 6px;
-}
-
-.links {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 14px;
-}
-
-.link-card {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 20px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  transition: border-color 0.18s ease, transform 0.18s ease, background 0.18s ease;
-}
-
-.link-card:hover {
-  border-color: var(--accent-deep);
-  background: var(--surface-2);
-  transform: translateY(-2px);
-}
-
-.link-card__title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  font-family: var(--display);
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.link-card__arrow {
-  color: var(--accent);
-  transition: transform 0.18s ease;
-}
-
-.link-card:hover .link-card__arrow {
-  transform: translateX(3px);
-}
-
-.link-card__desc {
-  font-size: 14px;
-  color: var(--text-muted);
 }
 
 .prose {
@@ -1001,11 +1256,115 @@ button {
   border-radius: var(--radius-lg);
   background: var(--accent-wash);
   text-align: center;
-  align-self: center;
+}
+
+.champion-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+}
+
+/* Wide enough for the champion's compact roster card. */
+.champion-col:has(.is-crowned) {
+  width: 300px;
+}
+
+/* Keeps the round header's height and spacing, without the text or rule. */
+.round__head--blank {
+  visibility: hidden;
 }
 
 .crown-slot__crown {
   color: var(--accent);
+}
+
+/* Once there is a champion the slot holds their card: solid gold frame, a
+   solid-crown banner, and the team name in gold. */
+.crown-slot.is-crowned {
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--accent);
+  background: var(--surface);
+  box-shadow: 0 0 28px rgba(217, 180, 90, 0.14);
+  text-align: left;
+  animation: championIn 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.crown-slot__banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: linear-gradient(180deg, var(--accent-bright), var(--accent));
+  color: #1a1408;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.crown-slot.is-crowned .team {
+  border: 0;
+  border-radius: 0;
+}
+
+.crown-slot.is-crowned .team__name {
+  color: var(--accent-bright);
+}
+
+@keyframes championIn {
+  from { opacity: 0; transform: scale(0.94); clip-path: inset(0 0 100% 0 round 14px); }
+  to { opacity: 1; transform: none; clip-path: inset(0 0 0 0 round 14px); }
+}
+
+/* The roster card, scaled down for the bracket's champion slot. */
+.team--compact .team__head {
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.team--compact .team__crest {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  font-size: 11px;
+}
+
+.team--compact .team__name {
+  font-size: 15px;
+}
+
+.team--compact .team__motto {
+  font-size: 11.5px;
+}
+
+.team--compact .team__record-value {
+  font-size: 15px;
+}
+
+.team--compact .team__record-label {
+  font-size: 9px;
+}
+
+.team--compact .roster li {
+  gap: 10px;
+  padding: 7px 14px;
+}
+
+.team--compact .roster__name {
+  gap: 5px;
+  font-size: 13px;
+}
+
+.team--compact .roster__summoner {
+  font-size: 11px;
+}
+
+.team--compact .roster__rank {
+  font-size: 11px;
 }
 
 .crown-slot__label {
@@ -1204,43 +1563,16 @@ button {
     height: 60px;
   }
 
-  /* Collapsed by default on narrow screens; the toggle adds .is-open. */
-  .nav__links {
-    display: none;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 2px;
-    padding: 10px 16px 16px;
-    /* Fully opaque: the parent's backdrop-filter made a translucent panel
-       here let the page content show through the menu items. */
-    background: var(--bg);
-    border-bottom: 1px solid var(--border);
-    box-shadow: var(--menu-shadow);
+  .hero__stage {
+    height: 420px;
   }
 
-  .nav__links.is-open {
-    display: flex;
+  .hero__halo {
+    top: 48%;
   }
 
-  .nav__link {
-    padding: 11px 13px;
-  }
-
-  .nav__link--admin {
-    margin-left: 0;
-    margin-top: 6px;
-  }
-
-  .nav__toggle {
-    display: block;
-  }
-
-  .brand__season {
-    display: none;
+  .nav__inner {
+    gap: 16px;
   }
 }
 
@@ -1250,7 +1582,65 @@ button {
   }
 
   .hero {
-    padding: 36px 0 28px;
+    padding: 0 0 28px;
+  }
+
+  /* Too narrow for one line: stack the name and let it grow. */
+  .hero__title {
+    font-size: clamp(32px, 13.4cqi, 64px);
+  }
+
+  .hero__date {
+    font-size: clamp(18px, 6.4cqi, 28px);
+  }
+
+  .nav__inner {
+    gap: 8px;
+  }
+
+  .nav__side {
+    gap: 0;
+  }
+
+  .nav__link {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+
+  .brand {
+    width: 38px;
+  }
+
+  .hero__stage {
+    height: 360px;
+  }
+
+  .hero__halo {
+    width: 330px;
+    height: 330px;
+  }
+
+  .hero__crown {
+    bottom: 152px;
+    width: 220px;
+  }
+
+  .hero__pedestal {
+    bottom: 10px;
+    width: 220px;
+    height: 170px;
+  }
+
+  .hero__pedestal-top {
+    width: 184px;
+  }
+
+  .hero__pedestal-neck {
+    width: 138px;
+  }
+
+  .hero__pedestal-base {
+    width: 220px;
   }
 
   .page {
@@ -1366,26 +1756,22 @@ button {
   border-bottom: none;
 }
 
-.table__rank,
-.table__num {
-  width: 38px;
+/* `.table th` left-aligns headers, so the numeric ones need the same
+   specificity to stay centred over their figures. */
+.table th.table__num,
+.table td.table__num {
+  width: 44px;
   text-align: center;
   font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
 }
 
-.table__rank {
-  font-weight: 700;
-  color: var(--text);
+.table td.table__num {
+  color: var(--text-muted);
 }
 
 /* The two teams through to the semifinal, once the group is finished. */
 .table tr.is-qualified td {
   background: var(--accent-wash);
-}
-
-.table tr.is-qualified .table__rank {
-  color: var(--accent-bright);
 }
 
 .table__team {

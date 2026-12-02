@@ -37,9 +37,9 @@ broken by Nexus time-to-kill, which this site does not track.
 
 | Route      | What it is                                                           |
 | ---------- | -------------------------------------------------------------------- |
-| `/`        | Tournament home — start time, format, and links. Sections with nothing in them yet (about, rules, prize, location) hide themselves rather than showing empty boxes. |
+| `/`        | Tournament home — the name, and a crown that unlocks the nav and shows the start time when clicked. Sections with nothing in them yet (about, rules, prize, location) hide themselves rather than showing empty boxes. |
 | `/rosters` | All six teams, their five lanes, captains, and win–loss records       |
-| `/bracket` | Group tables and fixtures, then the knockout stage and tie-breaks     |
+| `/bracket` | "Standings" in the nav — group tables and fixtures, then the knockout stage, champion and tie-breaks |
 | `/admin`   | Login-gated console for teams, rosters, and results. **Local only** — on the published site this route explains itself and the nav link is hidden. |
 
 Everything the site shows comes from three JSON files. **`backend/data/` is the

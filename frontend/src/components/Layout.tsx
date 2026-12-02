@@ -1,74 +1,56 @@
-import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { useCallback, useState, type CSSProperties } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 
 import { ADMIN_AVAILABLE } from '../config'
-import { CrownMark, Menu } from './icons'
+import { NAV_LEFT, NAV_RIGHT, type CrownNav, type NavItem } from '../nav'
+import { CrownMark } from './icons'
 
-const NAV_ITEMS = [
-  { to: '/', label: 'Tournament' },
-  { to: '/rosters', label: 'Rosters' },
-  { to: '/bracket', label: 'Bracket' },
-]
+const RIGHT_ITEMS: NavItem[] = ADMIN_AVAILABLE
+  ? // Only useful where the API runs, i.e. locally.
+    [...NAV_RIGHT, { to: '/admin', label: 'Admin' }]
+  : NAV_RIGHT
 
 export function Layout() {
-  const [menuOpen, setMenuOpen] = useState(false)
+  // Lives only in memory: moving between pages keeps it, but a refresh
+  // resets the crown so it can be clicked again.
+  const [revealed, setRevealed] = useState(false)
+  const { pathname } = useLocation()
+
+  const reveal = useCallback(() => setRevealed(true), [])
+
+  // The crown gates navigation only on the landing page. Anyone arriving
+  // straight at /bracket from a shared link still gets the full nav.
+  const navHidden = pathname === '/' && !revealed
 
   return (
     <div className="app">
       <header className="nav">
-        <div className="shell nav__inner">
-          <NavLink to="/" className="brand">
-            <CrownMark size={25} className="brand__crown" />
-            <span>
-              <span className="brand__name">Tournament of Kings</span>
-              <br />
-              <span className="brand__season">Season I</span>
-            </span>
+        <nav className="shell nav__inner" aria-label="Main">
+          {/* Both sides always render, so the crown stays on the centre line
+              even while the links are hidden. */}
+          <div className="nav__side nav__side--left">
+            {!navHidden &&
+              // Reversed for the stagger: links appear outward from the crown.
+              NAV_LEFT.map((item, index) => (
+                <NavItemLink key={item.to} item={item} order={NAV_LEFT.length - 1 - index} />
+              ))}
+          </div>
+
+          <NavLink to="/" className="brand" aria-label="Tournament of Kings home">
+            <CrownMark size={28} className="brand__crown" />
           </NavLink>
 
-          <button
-            type="button"
-            className="nav__toggle"
-            aria-expanded={menuOpen}
-            aria-controls="primary-nav"
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <Menu />
-            <span className="sr-only">Menu</span>
-          </button>
-
-          <nav
-            id="primary-nav"
-            className={`nav__links${menuOpen ? ' is-open' : ''}`}
-            onClick={() => setMenuOpen(false)}
-          >
-            {NAV_ITEMS.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/'}
-                className={({ isActive }) => `nav__link${isActive ? ' is-active' : ''}`}
-              >
-                {item.label}
-              </NavLink>
-            ))}
-            {/* Only useful where the API runs, i.e. locally. */}
-            {ADMIN_AVAILABLE && (
-              <NavLink
-                to="/admin"
-                className={({ isActive }) =>
-                  `nav__link nav__link--admin${isActive ? ' is-active' : ''}`
-                }
-              >
-                Admin
-              </NavLink>
-            )}
-          </nav>
-        </div>
+          <div className="nav__side nav__side--right">
+            {!navHidden &&
+              RIGHT_ITEMS.map((item, index) => (
+                <NavItemLink key={item.to} item={item} order={index} />
+              ))}
+          </div>
+        </nav>
       </header>
 
       <main className="page">
-        <Outlet />
+        <Outlet context={{ revealed, reveal } satisfies CrownNav} />
       </main>
 
       <footer className="footer">
@@ -78,5 +60,20 @@ export function Layout() {
         </div>
       </footer>
     </div>
+  )
+}
+
+function NavItemLink({ item, order }: { item: NavItem; order: number }) {
+  return (
+    <NavLink
+      to={item.to}
+      end={item.to === '/'}
+      style={{ '--i': order } as CSSProperties}
+      className={({ isActive }) =>
+        `nav__link${item.to === '/admin' ? ' nav__link--admin' : ''}${isActive ? ' is-active' : ''}`
+      }
+    >
+      {item.label}
+    </NavLink>
   )
 }

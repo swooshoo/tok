@@ -1,11 +1,7 @@
-import type { CSSProperties } from 'react'
-
 import { api } from '../api/client'
 import { useResource } from '../api/useResource'
-import { CrownMark } from '../components/icons'
-import { RoleIcon } from '../components/RoleIcon'
 import { Empty, ErrorState, Loading } from '../components/States'
-import { sortByRole, type Team } from '../types'
+import { TeamCard } from '../components/TeamCard'
 
 const loadTeams = (signal: AbortSignal) => api.teams(signal)
 
@@ -48,48 +44,5 @@ export function RostersPage() {
         </div>
       )}
     </div>
-  )
-}
-
-function TeamCard({ team }: { team: Team }) {
-  return (
-    <article className="team" style={{ '--team-color': team.color } as CSSProperties}>
-      <header className="team__head">
-        <div className="team__crest" aria-hidden>
-          {team.tag}
-        </div>
-        <div className="team__id">
-          <h2 className="team__name">{team.name}</h2>
-          {team.motto && <p className="team__motto">{team.motto}</p>}
-        </div>
-        <div className="team__record">
-          <div className="team__record-value">
-            {team.wins}–{team.losses}
-          </div>
-          <div className="team__record-label">W–L</div>
-        </div>
-      </header>
-
-      <ul className="roster">
-        {sortByRole(team.players).map((player) => (
-          <li key={player.id}>
-            <RoleIcon role={player.role} />
-            <span className="roster__player">
-              <span className="roster__name">
-                {player.displayName}
-                {player.isCaptain && (
-                  <>
-                    <CrownMark size={12} className="crown-tag" />
-                    <span className="sr-only">(captain)</span>
-                  </>
-                )}
-              </span>
-              <span className="roster__summoner">{player.summonerName}</span>
-            </span>
-            <span className="roster__rank">{player.rank}</span>
-          </li>
-        ))}
-      </ul>
-    </article>
   )
 }
