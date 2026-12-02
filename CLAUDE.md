@@ -14,8 +14,10 @@ new session can pick up where the last one stopped.
   automated UI tests. Changes have been checked by driving headless Chrome over
   the DevTools protocol (load page, hover and click the crown, screenshot at
   1440, 1067, 768 and 390px wide, and measure element positions).
-- `backend/data/*.json` is the live tournament and ships on push. Local admin
-  edits used for testing (pro-team names like T1/BLG) must not be committed.
+- `backend/data/*.json` is the live tournament and ships on push. As of
+  2026-12-01 it holds placeholder test data (pro teams like T1 and BLG, with
+  results), pushed on purpose by the user, who will replace it with the real
+  teams.
 
 ## Landing page (`/`, `TournamentPage.tsx`)
 
