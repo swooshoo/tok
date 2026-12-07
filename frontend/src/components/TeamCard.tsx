@@ -26,9 +26,11 @@ export function TeamCard({ team, compact = false }: { team: Team; compact?: bool
         </div>
         <div className="team__record">
           <div className="team__record-value">
-            {team.wins}–{team.losses}
+            <span className="sr-only">Wins and losses: </span>
+            {team.wins}
+            <span className="team__record-dash">–</span>
+            {team.losses}
           </div>
-          <div className="team__record-label">W–L</div>
         </div>
       </header>
 

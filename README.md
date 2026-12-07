@@ -1,7 +1,7 @@
 # Tournament of Kings
 
 A website for a friendly local League of Legends tournament: six teams of five,
-two groups of three, one crown.
+three Swiss rounds, one crown.
 
 **Starts Saturday 9 January 2027, 9:00 AM PST.**
 
@@ -13,25 +13,19 @@ two groups of three, one crown.
 ## Format
 
 ```
-Group A (3 teams) ─ round robin, Bo1 ─┐
-                                      ├─ Semifinal (Bo3) ─┐
-Group B (3 teams) ─ round robin, Bo1 ─┘                   ├─ Final (Bo3) ─ Crown
-                                       Semifinal (Bo3) ───┘
+Swiss stage (Bo1)                    Knockout (Bo3)
+Round 1 ─ Round 2 ─ Round 3 ─ top 4 ─ Semifinals ─ Final ─ Crown
 ```
 
-Each group plays a three-game round robin. The top two in each group play that
-group's semifinal, and each semifinal winner goes to the final.
+Everyone plays all three Swiss rounds, so every team gets at least three
+matches. Each round pairs teams on the same record, or the closest available,
+with no rematches. The top four go to the semifinals: 1st v 4th and 2nd v 3rd.
 
-The site ships **empty**: no teams, and a bracket that is all structure and no
-names. The six group fixtures, two semifinals and the final already exist as
-slots, so the admin can assign teams and record results without needing to
-build a bracket first.
-
-Group tables are **derived from recorded match results**, never typed in by
-hand, so the standings cannot drift from what actually happened. When the teams
-either side of the qualifying cut are level on record — three teams at 1–1 is a
-real possibility here — the site highlights nobody and says so: that tie is
-broken by Nexus time-to-kill, which this site does not track.
+The admin pairs each round and fills the knockout slots by hand. Records and
+standings are **derived from recorded match results**, never typed in, so they
+cannot drift from what actually happened. Two teams level on record are split by
+the match between them. Any other tie at the cut shows as a tie until the
+semifinals are filled in, because the site does not track what breaks it.
 
 ## Pages
 
@@ -39,7 +33,7 @@ broken by Nexus time-to-kill, which this site does not track.
 | ---------- | -------------------------------------------------------------------- |
 | `/`        | Tournament home — the name, and a crown that unlocks the nav and shows the start time when clicked. Sections with nothing in them yet (about, rules, prize, location) hide themselves rather than showing empty boxes. |
 | `/rosters` | All six teams, their five lanes, captains, and win–loss records, then a card for everyone who signed up (`backend/data/players.csv`) |
-| `/bracket` | "Standings" in the nav — group tables and fixtures, then the knockout stage, champion and tie-breaks |
+| `/bracket` | "Standings" in the nav — the Swiss stage as a flow chart, then the knockout stage and champion. Tie-break rules are behind the info button |
 | `/admin`   | Login-gated console for teams, rosters, and results. **Local only** — on the published site this route explains itself and the nav link is hidden. |
 
 Everything the site shows comes from three JSON files, plus `players.csv` for the
@@ -121,7 +115,7 @@ Public, read-only:
 | `GET`  | `/api/health`     | `{"status":"ok"}`                   |
 | `GET`  | `/api/tournament` | Tournament info and rules           |
 | `GET`  | `/api/teams`      | All teams with rosters              |
-| `GET`  | `/api/bracket`    | Groups, knockout rounds, tie-breaks |
+| `GET`  | `/api/bracket`    | Swiss and knockout rounds, tie-breaks |
 
 Admin — `login` issues a bearer token; every other admin route requires
 `Authorization: Bearer <token>`:
@@ -154,7 +148,7 @@ the data files:
 - A match winner must be one of the two teams actually playing it
 - A match marked Final needs a winner
 - A Bo*N* cannot be won with more than `ceil(N/2)` games
-- Deleting a team removes it from every group and match it appeared in
+- Deleting a team removes it from every match it appeared in
 
 Admin writes are serialised behind a mutex, since each one is a read-modify-write
 of a whole data file.
@@ -209,7 +203,7 @@ Two consequences worth being clear about:
 
    ```bash
    git add backend/data
-   git commit -m "Record the Group A results"
+   git commit -m "Record the round 1 results"
    git push
    ```
 
@@ -266,7 +260,8 @@ frontend/
   public/icons/ranks/  rank emblems, one png per tier
   src/
     config.ts        whether this build reads the API or static files
-    types.ts         mirrors backend/src/models.rs, plus standings derivation
+    types.ts         mirrors backend/src/models.rs
+    swiss.ts         Swiss records, standings and who goes through
     auth.tsx         admin session context
     api/
       client.ts      fetch wrapper, typed endpoints
@@ -298,8 +293,8 @@ hunting through rules.
 1. An editor for the tournament home page, so `tournament.json` is not hand-edited.
    `location`, `prize`, `about` and `rules` currently ship blank and are filled
    in by editing that file.
-2. Decide whether reporting a group result should auto-fill the semifinal slots,
-   or stay manual because of the time-to-kill tie-break.
+2. Decide whether finishing the Swiss stage should auto-fill the semifinal slots,
+   or stay manual because of the tie-break.
 3. Hash the admin password rather than comparing plaintext. This matters much
    less than it did when a web service was planned: the login now only exists
    on `localhost`, so the password is never reachable from the internet. It

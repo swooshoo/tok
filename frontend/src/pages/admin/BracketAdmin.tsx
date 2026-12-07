@@ -1,10 +1,10 @@
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 
 import { api } from '../../api/client'
+import { swissStandings } from '../../swiss'
 import {
   MATCH_STATES,
   MATCH_STATE_LABELS,
-  groupStandings,
   type Match,
   type MatchState,
   type Team,
@@ -20,22 +20,19 @@ export function BracketAdmin({ token, teams, bracket, reload, notify }: AdminPan
         <div>
           <h2 className="panel-stack__title">Bracket</h2>
           <p className="panel-stack__sub">
-            Group tables are worked out from the results you record here, so you never set
-            standings by hand. Knockout slots are assigned manually.
+            Swiss records are worked out from the results you record here, so you never set
+            standings by hand. You pair each Swiss round and fill the knockout slots yourself.
           </p>
         </div>
       </div>
 
-      {bracket.groups.map((group) => {
-        const standings = groupStandings(group)
+      {bracket.swiss.map((round, index) => {
+        // What to pair this round from: the records going into it.
+        const standings = index > 0 ? swissStandings(bracket.swiss.slice(0, index)) : []
         return (
-          <div
-            className="edit-group"
-            key={group.id}
-            style={{ '--group-color': group.color } as CSSProperties}
-          >
+          <div className="edit-group" key={round.id}>
             <header className="edit-group__head">
-              <h3 className="edit-group__name">{group.name}</h3>
+              <h3 className="edit-group__name">Swiss {round.name}</h3>
               <span className="edit-group__standings">
                 {standings
                   .map((row) => `${teamsById.get(row.teamId)?.tag ?? '??'} ${row.wins}-${row.losses}`)
@@ -43,7 +40,7 @@ export function BracketAdmin({ token, teams, bracket, reload, notify }: AdminPan
               </span>
             </header>
 
-            {group.matches.map((match) => (
+            {round.matches.map((match) => (
               <MatchEditor
                 key={match.id}
                 token={token}
@@ -109,7 +106,7 @@ function MatchEditor({
         [which]: {
           ...current[which],
           teamId: teamId === '' ? null : teamId,
-          // Keep the original wording ("Group A · 1st") so clearing a slot
+          // Keep the original wording ("1st place") so clearing a slot
           // restores the label the public page showed before.
           placeholder: teamId === '' ? (match[which].placeholder ?? 'TBD') : null,
         },

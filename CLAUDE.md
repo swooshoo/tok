@@ -73,8 +73,21 @@ one line below it.
 
 - The title is "The Road to the Crown" only (`page__title--lg`), with no
   eyebrow or format line.
-- Group tables have no rank column. Numeric headers use `th.table__num` so they
-  centre over their figures; `.table th` left-aligns everything else.
+- The Swiss stage (`SwissBoard`) replaced the two groups on 2026-12-06: six
+  teams, three Bo1 rounds, top four to Bo3 semifinals (1v4, 2v3). The point is
+  that every team plays at least three matches. It is drawn as a flow chart,
+  with a column per round, a Result column, and a line following each team
+  (gold after a win, grey after a loss). Hovering or clicking a team picks out
+  its route. The records above each match ("1–0 vs 0–1") were removed at the
+  user's request. Under 900px only the team tags show, so the chart never scrolls.
+- The data is `swiss` (rounds) and `rounds` (knockout) in `bracket.json`; the
+  logic is `src/swiss.ts`. Ties at the cut show as tied until the semifinals
+  are filled in. Pairings are set by hand in admin.
+- Tie-breaks: head-to-head, then KPIs such as gold difference at 15 minutes
+  (the user's ruling). They are `notes` in `bracket.json`, shown by an info
+  button (`InfoTip`) on the "Out" row of the Result column. This replaced the
+  Tie-breaks section at the bottom of the page.
+- Knockout cards are joined by `FlowLines`, which the Swiss chart also uses.
 - The label for a finished match is "Complete", not "Final", which reads as the
   bracket's final match (`MATCH_STATE_LABELS` in `types.ts`, shared with
   admin).
@@ -83,7 +96,7 @@ one line below it.
   champion it shows a dashed box with "To be crowned". Once there is one, it
   shows a solid gold frame, a "Champion" banner and the winner's compact
   `TeamCard`, with the record counted from bracket results
-  (`withBracketRecord`: completed series won and lost across groups and
+  (`withBracketRecord`: completed series won and lost across Swiss and
   knockout).
 - `TeamCard` (`components/TeamCard.tsx`) is shared with the Rosters page; its
   `compact` prop gives the smaller version.

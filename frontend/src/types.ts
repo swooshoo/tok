@@ -88,18 +88,13 @@ export interface Round {
   matches: Match[]
 }
 
-/** A pool of teams that all play each other once. */
-export interface Group {
-  id: string
-  name: string
-  color: string
-  matches: Match[]
-}
-
 export interface Bracket {
   format: string
-  groups: Group[]
+  /** The Swiss stage: everyone plays every round, paired by record. */
+  swiss: Round[]
+  /** The knockout. */
   rounds: Round[]
+  /** The tie-break rules. */
   notes: string[]
 }
 
@@ -155,73 +150,4 @@ export const MATCH_STATE_LABELS: Record<MatchState, string> = {
   live: 'Live',
   // Not 'Final', which reads as the bracket's final match.
   complete: 'Complete',
-}
-
-// --- group standings -------------------------------------------------------
-
-export interface Standing {
-  teamId: string
-  played: number
-  wins: number
-  losses: number
-}
-
-/**
- * Derives a group table from its completed matches, so standings can never
- * drift from the results the admin actually recorded.
- *
- * Sorted by wins, then fewest losses. A three-way tie stays in the group's
- * listed team order — the tie-break is decided off the table (see the bracket
- * notes) rather than guessed at here.
- */
-export function groupStandings(group: Group): Standing[] {
-  // Membership comes from the fixtures: anyone assigned to a match in this
-  // group is in this group. One source of truth, so the table cannot drift.
-  const table = new Map<string, Standing>()
-  const order = new Map<string, number>()
-
-  for (const match of group.matches) {
-    for (const side of [match.sideA, match.sideB]) {
-      if (!side.teamId) continue
-      if (!table.has(side.teamId)) {
-        table.set(side.teamId, { teamId: side.teamId, played: 0, wins: 0, losses: 0 })
-        order.set(side.teamId, order.size)
-      }
-    }
-  }
-
-  for (const match of group.matches) {
-    if (match.state !== 'complete' || !match.winnerTeamId) continue
-    for (const side of [match.sideA, match.sideB]) {
-      if (!side.teamId) continue
-      const row = table.get(side.teamId)
-      if (!row) continue
-      row.played += 1
-      if (side.teamId === match.winnerTeamId) row.wins += 1
-      else row.losses += 1
-    }
-  }
-
-  return [...table.values()].sort(
-    (a, b) =>
-      b.wins - a.wins ||
-      a.losses - b.losses ||
-      (order.get(a.teamId) ?? 0) - (order.get(b.teamId) ?? 0),
-  )
-}
-
-/**
- * True when the teams either side of the qualifying cut have identical
- * records, so the table alone cannot say who goes through.
- *
- * With three teams playing each other once, everyone finishing 1-1 is a real
- * possibility — the tournament rules break that with Nexus time-to-kill, which
- * is not something this site tracks. In that case we must not imply an order
- * we have not actually earned.
- */
-export function cutIsTied(standings: Standing[], cut = 2): boolean {
-  const last = standings[cut - 1]
-  const next = standings[cut]
-  if (!last || !next) return false
-  return last.wins === next.wins && last.losses === next.losses
 }

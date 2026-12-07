@@ -1016,11 +1016,8 @@ button {
   color: var(--text);
 }
 
-.team__record-label {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-dim);
+.team__record-dash {
+  margin: 0 2px;
 }
 
 .roster {
@@ -1181,8 +1178,9 @@ button {
 }
 
 .bracket {
+  position: relative;
   display: flex;
-  gap: 28px;
+  gap: 44px;
   min-width: min-content;
   align-items: stretch;
 }
@@ -1468,10 +1466,6 @@ button {
 
 .team--compact .team__record-value {
   font-size: 15px;
-}
-
-.team--compact .team__record-label {
-  font-size: 9px;
 }
 
 .team--compact .roster li {
@@ -1813,159 +1807,294 @@ button {
 }
 
 /* ==========================================================================
-   Group stage
+   Swiss stage
    ========================================================================== */
 
-.groups {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
-  gap: 18px;
-}
-
-.group {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-top: 2px solid var(--group-color, var(--accent));
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-
-.group__head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 15px 18px;
-  background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--group-color, var(--accent)) 14%, transparent),
-    transparent 70%
-  );
-}
-
-.group__name {
-  font-size: 18px;
-}
-
-.group__format {
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-}
-
-.table {
+/* The lines between the cards of a bracket. */
+.flow {
+  position: absolute;
+  inset: 0;
   width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
 }
 
-.table th {
-  padding: 8px 10px;
-  text-align: left;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-2);
+.flow path {
+  fill: none;
+  stroke-width: 2;
+  transition: opacity 0.15s ease;
 }
 
-.table td {
-  padding: 10px;
-  border-bottom: 1px solid var(--border);
+.flow__won {
+  stroke: var(--accent);
 }
 
-.table tbody tr:last-child td {
-  border-bottom: none;
+.flow__lost {
+  stroke: var(--text-dim);
 }
 
-/* `.table th` left-aligns headers, so the numeric ones need the same
-   specificity to stay centred over their figures. */
-.table th.table__num,
-.table td.table__num {
-  width: 44px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
+.flow__open {
+  stroke: var(--border-strong);
+  stroke-dasharray: 4 5;
 }
 
-.table td.table__num {
+.flow.has-active path {
+  opacity: 0.15;
+}
+
+.flow.has-active path.is-active {
+  stroke: var(--team-color, var(--accent-bright));
+  stroke-width: 3.5;
+  opacity: 1;
+}
+
+/* One column per round, plus the result. */
+.swiss {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr));
+  column-gap: clamp(16px, 4vw, 48px);
+}
+
+.swiss__col {
+  min-width: 0;
+}
+
+.swiss__match + .swiss__match {
+  margin-top: 18px;
+}
+
+/* 20px in all, so the teams that are out line up with the last match. */
+.swiss__label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-size: 12px;
+  line-height: 15px;
   color: var(--text-muted);
 }
 
-/* The two teams through to the semifinal, once the group is finished. */
-.table tr.is-qualified td {
-  background: var(--accent-wash);
+.swiss__label--live {
+  font-weight: 700;
+  color: var(--live-text);
 }
 
-.table__team {
+.swiss__card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.swiss__card--live {
+  border-color: var(--live-border);
+}
+
+.swiss__card--pending {
+  border-style: dashed;
+  background: transparent;
+}
+
+.swiss__card--in {
+  border-color: var(--accent-deep);
+}
+
+.swiss__card--tied {
+  border-color: var(--accent-deep);
+  border-style: dashed;
+}
+
+.swiss__row {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-weight: 600;
+  width: 100%;
+  height: 50px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  transition: background 0.15s ease;
 }
 
-.table__tag {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 24px;
-  border-radius: 6px;
-  border: 1px solid color-mix(in srgb, var(--team-color, var(--border-strong)) 55%, transparent);
-  background: color-mix(in srgb, var(--team-color, var(--surface-3)) var(--crest-mix), var(--crest-base));
-  font-family: var(--display);
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--crest-text);
-}
-
-.group__matches {
-  display: grid;
-  gap: 1px;
-  background: var(--border);
+.swiss__row + .swiss__row {
   border-top: 1px solid var(--border);
 }
 
-.match--compact {
-  border: none;
-  border-radius: 0;
-}
-
-.match--compact .match__head {
-  padding: 7px 14px;
-  font-size: 10px;
-}
-
-.match--compact .match__side {
-  padding: 9px 14px;
-}
-
-.notes {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 10px;
-  max-width: 80ch;
-}
-
-.notes li {
-  display: flex;
-  gap: 12px;
-  padding: 13px 16px;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--accent-wash);
+.swiss__name {
+  flex: 1;
+  min-width: 0;
   font-size: 14px;
-  color: var(--text-prose);
+  font-weight: 600;
+  line-height: 1.2;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
-.notes li::before {
-  content: "\00a7";
+.swiss__record {
   flex-shrink: 0;
-  font-family: var(--display);
+  font-family: var(--body);
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.swiss__row--won {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--team-color, var(--accent)) 13%, transparent),
+    transparent 75%
+  );
+}
+
+.swiss__row--won .swiss__record {
+  color: var(--accent-bright);
+}
+
+.swiss__row--lost .swiss__name {
+  color: var(--text-muted);
+}
+
+.swiss__row--lost .match__tag {
+  opacity: 0.6;
+}
+
+.swiss__row--tbd .swiss__name {
+  font-weight: 500;
+  font-style: italic;
+  color: var(--text-dim);
+}
+
+.swiss__row.is-active {
+  background: color-mix(in srgb, var(--team-color) 30%, transparent);
+}
+
+.swiss__row.is-active .swiss__name {
+  color: var(--text);
+}
+
+.swiss__row:focus-visible {
+  outline-offset: -2px;
+}
+
+/* No room for names: the tags carry it, so the whole chart still fits. */
+@media (max-width: 900px) {
+  .swiss__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .swiss__row {
+    position: relative;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 560px) {
+  .swiss .round__head {
+    display: block;
+  }
+
+  .swiss .round__name {
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+
+  .swiss__label {
+    font-size: 11px;
+  }
+
+  .swiss__row {
+    gap: 4px;
+    padding: 0 5px;
+  }
+
+  .swiss__row .match__tag {
+    width: 30px;
+    height: 30px;
+    font-size: 10px;
+  }
+
+  .swiss__record {
+    font-size: 12.5px;
+  }
+}
+
+.swiss__label--foot {
+  margin: 18px 0 0;
+}
+
+/* An "i" button with a note that opens above it. */
+.info {
+  position: relative;
+  display: inline-flex;
+}
+
+/* A bigger target than the icon, without making its row any taller. */
+.info__button {
+  display: grid;
+  margin: -7px -6px;
+  padding: 6px;
+  border: 0;
+  background: none;
   color: var(--accent);
+}
+
+.info__button:hover,
+.info.is-open .info__button {
+  color: var(--accent-bright);
+}
+
+.info__note {
+  position: absolute;
+  right: -6px;
+  bottom: calc(100% + 10px);
+  z-index: 5;
+  display: grid;
+  gap: 8px;
+  width: min(280px, calc(100vw - 40px));
+  padding: 14px 16px;
+  border: 1px solid var(--accent-deep);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  box-shadow: var(--menu-shadow);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-prose);
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s;
+}
+
+.info__title {
+  color: var(--accent-bright);
+}
+
+.info.is-open .info__note,
+.info__button:focus-visible + .info__note {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+}
+
+@media (hover: hover) {
+  .info__button:hover + .info__note {
+    visibility: visible;
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1980,14 +2109,4 @@ button {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* Shown when a group's qualifying places are level on record. */
-.group__tie {
-  margin: 0;
-  padding: 11px 18px;
-  border-bottom: 1px solid var(--border);
-  background: var(--accent-wash);
-  font-size: 13px;
-  color: var(--accent-bright);
 }

@@ -1,13 +1,12 @@
 {
-  "format": "Two groups of three · round robin (Bo1) · semifinals and final (Bo3)",
-  "groups": [
+  "format": "Three Swiss rounds (Bo1) · top four to the semifinals and final (Bo3)",
+  "swiss": [
     {
-      "id": "group-a",
-      "name": "Group A",
-      "color": "#2e86de",
+      "id": "swiss-1",
+      "name": "Round 1",
       "matches": [
         {
-          "id": "a1",
+          "id": "s1a",
           "bestOf": 1,
           "scheduledFor": null,
           "state": "complete",
@@ -24,96 +23,152 @@
           "winnerTeamId": "billibilli-gaming"
         },
         {
-          "id": "a2",
+          "id": "s1b",
           "bestOf": 1,
           "scheduledFor": null,
           "state": "complete",
           "sideA": {
             "teamId": "geng-esports",
             "placeholder": null,
-            "score": 0
-          },
-          "sideB": {
-            "teamId": "billibilli-gaming",
-            "placeholder": null,
             "score": 1
           },
-          "winnerTeamId": "billibilli-gaming"
-        },
-        {
-          "id": "a3",
-          "bestOf": 1,
-          "scheduledFor": null,
-          "state": "complete",
-          "sideA": {
-            "teamId": "hanwha-life-esports",
+          "sideB": {
+            "teamId": "t1",
             "placeholder": null,
             "score": 0
-          },
-          "sideB": {
-            "teamId": "geng-esports",
-            "placeholder": null,
-            "score": 1
           },
           "winnerTeamId": "geng-esports"
+        },
+        {
+          "id": "s1c",
+          "bestOf": 1,
+          "scheduledFor": null,
+          "state": "complete",
+          "sideA": {
+            "teamId": "invictus-gaming",
+            "placeholder": null,
+            "score": 1
+          },
+          "sideB": {
+            "teamId": "g2-esports",
+            "placeholder": null,
+            "score": 0
+          },
+          "winnerTeamId": "invictus-gaming"
         }
       ]
     },
     {
-      "id": "group-b",
-      "name": "Group B",
-      "color": "#f2994a",
+      "id": "swiss-2",
+      "name": "Round 2",
       "matches": [
         {
-          "id": "b1",
+          "id": "s2a",
+          "bestOf": 1,
+          "scheduledFor": null,
+          "state": "complete",
+          "sideA": {
+            "teamId": "billibilli-gaming",
+            "placeholder": null,
+            "score": 1
+          },
+          "sideB": {
+            "teamId": "geng-esports",
+            "placeholder": null,
+            "score": 0
+          },
+          "winnerTeamId": "billibilli-gaming"
+        },
+        {
+          "id": "s2b",
+          "bestOf": 1,
+          "scheduledFor": null,
+          "state": "complete",
+          "sideA": {
+            "teamId": "invictus-gaming",
+            "placeholder": null,
+            "score": 1
+          },
+          "sideB": {
+            "teamId": "hanwha-life-esports",
+            "placeholder": null,
+            "score": 0
+          },
+          "winnerTeamId": "invictus-gaming"
+        },
+        {
+          "id": "s2c",
           "bestOf": 1,
           "scheduledFor": null,
           "state": "complete",
           "sideA": {
             "teamId": "t1",
             "placeholder": null,
-            "score": 1
-          },
-          "sideB": {
-            "teamId": "damwon-kia-gaming",
-            "placeholder": null,
             "score": 0
           },
-          "winnerTeamId": "t1"
-        },
+          "sideB": {
+            "teamId": "g2-esports",
+            "placeholder": null,
+            "score": 1
+          },
+          "winnerTeamId": "g2-esports"
+        }
+      ]
+    },
+    {
+      "id": "swiss-3",
+      "name": "Round 3",
+      "matches": [
         {
-          "id": "b2",
+          "id": "s3a",
           "bestOf": 1,
           "scheduledFor": null,
           "state": "complete",
           "sideA": {
-            "teamId": "damwon-kia-gaming",
+            "teamId": "billibilli-gaming",
             "placeholder": null,
             "score": 1
           },
           "sideB": {
-            "teamId": "optic-gaming",
+            "teamId": "invictus-gaming",
             "placeholder": null,
             "score": 0
           },
-          "winnerTeamId": "damwon-kia-gaming"
+          "winnerTeamId": "billibilli-gaming"
         },
         {
-          "id": "b3",
+          "id": "s3b",
           "bestOf": 1,
           "scheduledFor": null,
           "state": "complete",
           "sideA": {
-            "teamId": "optic-gaming",
+            "teamId": "geng-esports",
             "placeholder": null,
             "score": 0
+          },
+          "sideB": {
+            "teamId": "g2-esports",
+            "placeholder": null,
+            "score": 1
+          },
+          "winnerTeamId": "g2-esports"
+        },
+        {
+          "id": "s3c",
+          "bestOf": 1,
+          "scheduledFor": null,
+          "state": "complete",
+          "sideA": {
+            "teamId": "hanwha-life-esports",
+            "placeholder": null,
+            "score": 1
           },
           "sideB": {
             "teamId": "t1",
             "placeholder": null,
-            "score": 1
+            "score": 0
           },
-          "winnerTeamId": "t1"
+          "winnerTeamId": "hanwha-life-esports"
         }
       ]
     }
@@ -131,14 +186,14 @@
           "sideA": {
             "teamId": "billibilli-gaming",
             "placeholder": null,
-            "score": 1
-          },
-          "sideB": {
-            "teamId": "t1",
-            "placeholder": null,
             "score": 2
           },
-          "winnerTeamId": "t1"
+          "sideB": {
+            "teamId": "geng-esports",
+            "placeholder": null,
+            "score": 0
+          },
+          "winnerTeamId": "billibilli-gaming"
         },
         {
           "id": "sf2",
@@ -146,16 +201,16 @@
           "scheduledFor": null,
           "state": "complete",
           "sideA": {
-            "teamId": "geng-esports",
+            "teamId": "invictus-gaming",
             "placeholder": null,
-            "score": 1
+            "score": 0
           },
           "sideB": {
-            "teamId": "damwon-kia-gaming",
+            "teamId": "g2-esports",
             "placeholder": null,
             "score": 2
           },
-          "winnerTeamId": "damwon-kia-gaming"
+          "winnerTeamId": "g2-esports"
         }
       ]
     },
@@ -167,24 +222,24 @@
           "id": "f1",
           "bestOf": 3,
           "scheduledFor": null,
-          "state": "complete",
+          "state": "pending",
           "sideA": {
-            "teamId": "t1",
+            "teamId": "billibilli-gaming",
             "placeholder": null,
-            "score": 1
+            "score": 0
           },
           "sideB": {
-            "teamId": "damwon-kia-gaming",
+            "teamId": "g2-esports",
             "placeholder": null,
-            "score": 2
+            "score": 0
           },
-          "winnerTeamId": "damwon-kia-gaming"
+          "winnerTeamId": null
         }
       ]
     }
   ],
   "notes": [
-    "In the event of a three-way tie, the fastest time-to-kill on Nexus automatically qualifies. The other two teams play an elimination match.",
-    "Tentative: we may use the slowest time-to-kill on Nexus to decide an elimination outright, so no elimination match is needed."
+    "If two teams are tied, whoever won their match ranks higher.",
+    "If that doesn't settle it, we compare KPIs such as gold difference at 15 minutes."
   ]
 }

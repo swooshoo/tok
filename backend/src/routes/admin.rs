@@ -374,7 +374,7 @@ async fn replace_bracket(
     Ok(Json(bracket))
 }
 
-/// Replaces a single match in place, wherever it lives (a group or a knockout
+/// Replaces a single match in place, wherever it lives (a Swiss or a knockout
 /// round). The client sends the whole match back, so there is no ambiguity
 /// between "field omitted" and "field set to null".
 async fn update_match(
@@ -396,10 +396,10 @@ async fn update_match(
 
     let mut bracket = state.store.bracket();
     let found = bracket
-        .groups
+        .swiss
         .iter_mut()
-        .flat_map(|g| g.matches.iter_mut())
-        .chain(bracket.rounds.iter_mut().flat_map(|r| r.matches.iter_mut()))
+        .chain(bracket.rounds.iter_mut())
+        .flat_map(|r| r.matches.iter_mut())
         .find(|m| m.id == match_id);
 
     match found {
@@ -497,14 +497,7 @@ fn unique_id(source: &str, taken: impl Fn(&str) -> bool) -> String {
 fn validate_bracket(bracket: &Bracket, teams: &[Team]) -> AdminResult<()> {
     let mut seen_match_ids: Vec<&str> = Vec::new();
 
-    for group in &bracket.groups {
-        for m in &group.matches {
-            validate_match(m, teams)?;
-            seen_match_ids.push(&m.id);
-        }
-    }
-
-    for round in &bracket.rounds {
+    for round in bracket.swiss.iter().chain(&bracket.rounds) {
         for m in &round.matches {
             validate_match(m, teams)?;
             seen_match_ids.push(&m.id);
@@ -588,10 +581,7 @@ fn scrub_team(bracket: &mut Bracket, team_id: &str) {
         }
     };
 
-    for group in &mut bracket.groups {
-        group.matches.iter_mut().for_each(&clear);
-    }
-    for round in &mut bracket.rounds {
+    for round in bracket.swiss.iter_mut().chain(&mut bracket.rounds) {
         round.matches.iter_mut().for_each(&clear);
     }
 }

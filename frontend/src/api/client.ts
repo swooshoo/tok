@@ -162,7 +162,7 @@ export const api = {
       { method: 'DELETE', token },
     ),
 
-  /** Replaces a single match wherever it lives — a group or a knockout round. */
+  /** Replaces a single match wherever it lives — a Swiss or a knockout round. */
   updateMatch: (token: string, match: Match) =>
     request<Match>(`/admin/bracket/matches/${encodeURIComponent(match.id)}`, {
       method: 'PUT',

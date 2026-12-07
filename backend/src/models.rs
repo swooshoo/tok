@@ -96,26 +96,13 @@ impl Role {
 #[serde(rename_all = "camelCase")]
 pub struct Bracket {
     pub format: String,
-    /// Round-robin pools played before the knockout stage.
-    pub groups: Vec<Group>,
+    /// The Swiss stage: everyone plays every round, paired by record.
+    pub swiss: Vec<Round>,
     /// The knockout stage: semifinals, then the final.
     pub rounds: Vec<Round>,
-    /// Tie-break and format notes shown under the bracket.
+    /// The tie-break rules, shown by the info button in the Swiss result.
     #[serde(default)]
     pub notes: Vec<String>,
-}
-
-/// A pool of teams that all play each other once.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Group {
-    pub id: String,
-    pub name: String,
-    /// Accent colour for the group's column, as on the planning sheet.
-    pub color: String,
-    /// Who is in the group is derived from `matches` rather than listed
-    /// separately, so the table can never disagree with the fixtures.
-    pub matches: Vec<Match>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

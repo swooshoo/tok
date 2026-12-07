@@ -30,16 +30,6 @@
     "players": []
   },
   {
-    "id": "optic-gaming",
-    "name": "OpTiC Gaming",
-    "tag": "OPT",
-    "color": "#00b825",
-    "motto": "",
-    "wins": 0,
-    "losses": 0,
-    "players": []
-  },
-  {
     "id": "t1",
     "name": "T1",
     "tag": "T1",
@@ -50,10 +40,20 @@
     "players": []
   },
   {
-    "id": "damwon-kia-gaming",
-    "name": "DamWon KIA Gaming",
-    "tag": "DWG",
-    "color": "#00e1ff",
+    "id": "invictus-gaming",
+    "name": "Invictus Gaming",
+    "tag": "IG",
+    "color": "#b3d1ff",
+    "motto": "",
+    "wins": 0,
+    "losses": 0,
+    "players": []
+  },
+  {
+    "id": "g2-esports",
+    "name": "G2 Esports",
+    "tag": "G2",
+    "color": "#25746f",
     "motto": "",
     "wins": 0,
     "losses": 0,

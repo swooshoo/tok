@@ -43,7 +43,7 @@ export function TeamsAdmin({ token, teams, reload, notify }: AdminPanelProps) {
           <h2 className="panel-stack__title">Teams</h2>
           <p className="panel-stack__sub">
             {teams.length} {teams.length === 1 ? 'team' : 'teams'}. The tag shows in the
-            bracket; the colour tints the crest and the group table.
+            bracket; the colour tints the crest and the standings.
           </p>
         </div>
         <button
