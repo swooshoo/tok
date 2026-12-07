@@ -7,48 +7,7 @@
     "motto": "",
     "wins": 0,
     "losses": 0,
-    "players": [
-      {
-        "id": "blg-bin",
-        "displayName": "Bin",
-        "summonerName": "Bin",
-        "role": "top",
-        "rank": "Challenger",
-        "isCaptain": false
-      },
-      {
-        "id": "blg-xun",
-        "displayName": "Xun",
-        "summonerName": "XUN",
-        "role": "jungle",
-        "rank": "Challenger",
-        "isCaptain": false
-      },
-      {
-        "id": "blg-knight",
-        "displayName": "Knight",
-        "summonerName": "KNIGHT",
-        "role": "mid",
-        "rank": "Challenger",
-        "isCaptain": true
-      },
-      {
-        "id": "blg-do-hyeon",
-        "displayName": "Do-Hyeon",
-        "summonerName": "VIPER",
-        "role": "bot",
-        "rank": "Challenger",
-        "isCaptain": false
-      },
-      {
-        "id": "blg-on",
-        "displayName": "ON",
-        "summonerName": "ON",
-        "role": "support",
-        "rank": "Challenger",
-        "isCaptain": false
-      }
-    ]
+    "players": []
   },
   {
     "id": "hanwha-life-esports",
@@ -88,48 +47,7 @@
     "motto": "",
     "wins": 0,
     "losses": 0,
-    "players": [
-      {
-        "id": "t1-woo-je",
-        "displayName": "Woo-je",
-        "summonerName": "Zeus",
-        "role": "top",
-        "rank": "Challenger",
-        "isCaptain": false
-      },
-      {
-        "id": "t1-calvin",
-        "displayName": "calvin",
-        "summonerName": "ONER",
-        "role": "jungle",
-        "rank": "Challenger",
-        "isCaptain": false
-      },
-      {
-        "id": "t1-demon-king",
-        "displayName": "demon king",
-        "summonerName": "Faker",
-        "role": "mid",
-        "rank": "Challenger",
-        "isCaptain": true
-      },
-      {
-        "id": "t1-paker",
-        "displayName": "paker",
-        "summonerName": "Peyz",
-        "role": "bot",
-        "rank": "Challenger",
-        "isCaptain": false
-      },
-      {
-        "id": "t1-minseok",
-        "displayName": "Minseok",
-        "summonerName": "Keria",
-        "role": "support",
-        "rank": "Challenger",
-        "isCaptain": false
-      }
-    ]
+    "players": []
   },
   {
     "id": "damwon-kia-gaming",

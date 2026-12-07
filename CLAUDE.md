@@ -19,15 +19,21 @@ new session can pick up where the last one stopped.
   results), pushed on purpose by the user, who will replace it with the real
   teams.
 
+## Font
+
+Figtree everywhere, headings included. The user asked for Discord's gg sans,
+which is not licensed for other sites, and chose to keep Figtree as the match.
+Both `--display` and `--body` in `styles.css` are set to it.
+
 ## Landing page (`/`, `TournamentPage.tsx`)
 
 A single centred column: the tournament name, then a crown on a pedestal, then
 one line below it.
 
-- **Title**: `data.name` in the display font (Marcellus), gold gradient, one
+- **Title**: `data.name` in Figtree, gold gradient, one
   line on desktop and wrapping on phones. It is sized with container units
-  (`cqi`) so it always fits. Letter spacing is the font's tight setting plus
-  4px, which the user asked for twice.
+  (`cqi`) so it always fits. Letter spacing is a tight setting plus 4px, which
+  the user asked for twice.
 - **Crown**: a flat SVG (`CrownArt`) inside a `<button>` (`CrownButton`), with
   CSS pedestal blocks under it. The crown is not real 3D; doing that would mean
   three.js and a `.glb` model.
@@ -81,6 +87,31 @@ one line below it.
   knockout).
 - `TeamCard` (`components/TeamCard.tsx`) is shared with the Rosters page; its
   `compact` prop gives the smaller version.
+
+## Rosters (`/rosters`, `RostersPage.tsx`)
+
+- "Teams" (the six teams, each framed in its own colour), a divider, then
+  "Players" and "Reserves". All three have the same header and are three cards
+  across (two under 960px, one under 720px). The "Rosters" eyebrow, the intro
+  blurb and the team and player counts were removed at the user's request.
+- The sort button by "Players" cycles name (the default), rank from low to
+  high, then main role from top to support with fill last. It sorts the
+  reserves too (`PLAYER_SORTS` in `src/players.ts`).
+- Player cards (`DraftPlayerCard`) reuse the team card's `.team` styles at the
+  user's request. The banner has the summoner name, the name, and the peak
+  rank's emblem top right with its colour glowing out from it. Main and
+  secondary role share the row below. The rank is shown by its emblem
+  alone: the text under it and the abbreviations (D2, P4) were removed at the
+  user's request. The whole card links to the player's op.gg page.
+- Players come from `backend/data/players.csv`, read by `src/players.ts` and
+  bundled into the site (no API route). The user wants this one file to feed
+  both this grid and the later draft page. As of 2026-12-06 it
+  holds the real sign-ups: 30 players (six teams of five) and 3 reserves, who
+  get their own section. The sign-up form's dates, comments and current rank
+  were left out on purpose, and last names cut to initials, because the whole
+  file is published.
+- A live auction draft page is planned but on hold until Rosters is done. It
+  needs a web service.
 
 ## Open ideas (not decided)
 

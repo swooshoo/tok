@@ -1,7 +1,7 @@
 /* ==========================================================================
    Tournament of Kings — theme
-   Deep regal ground, gold for anything that marks rank or status, and a
-   Cinzel display face reserved for headings and team names.
+   Deep regal ground, gold for anything that marks rank or status, and
+   Figtree throughout.
    ========================================================================== */
 
 :root {
@@ -53,8 +53,10 @@
   --radius-lg: 14px;
   --shell: 1180px;
 
-  --display: 'Marcellus', 'Georgia', 'Times New Roman', serif;
-  --body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* gg sans is Discord's own font and cannot be published here, so it only
+     shows where it is installed. Figtree is the free match everyone else gets. */
+  --display: 'gg sans', 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --body: 'gg sans', 'Figtree', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 *,
@@ -889,8 +891,27 @@ button {
 
 .rosters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
+}
+
+@media (max-width: 960px) {
+  .rosters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .rosters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Everyone who signed up, under the teams and a divider. */
+.signups {
+  margin-top: 44px;
+  padding-top: 44px;
+  border-top: 1px solid var(--border);
 }
 
 .team {
@@ -906,6 +927,27 @@ button {
 
 .team:hover {
   border-color: var(--border-strong);
+}
+
+/* Wide enough for its longest label, so it stays put as it cycles. */
+.sort-btn {
+  min-width: 108px;
+  cursor: pointer;
+}
+
+.sort-btn:focus-visible {
+  border-radius: var(--radius);
+}
+
+/* On the Rosters page a team is framed in its own colour. */
+.rosters--teams .team,
+.rosters--teams .team:hover {
+  border: 3px solid var(--team-color);
+}
+
+/* With nobody on the team yet, the banner's rule would double the frame. */
+.rosters--teams .team:has(.roster:empty) .team__head {
+  border-bottom: 0;
 }
 
 .team__head {
@@ -1043,6 +1085,89 @@ button {
 .crown-tag {
   display: inline-grid;
   place-items: center;
+  color: var(--accent);
+}
+
+/* A signed-up player's card: the .team card with these differences. */
+
+/* The whole card is a link, so it lights up in its rank's colour. */
+.draft-player:hover {
+  border-color: var(--team-color);
+}
+
+.draft-player:focus-visible {
+  border-radius: var(--radius-lg);
+}
+
+/* The rank's colour spreads from its emblem across the banner. */
+.draft-player__head {
+  justify-content: space-between;
+  height: 96px;
+  padding-block: 0;
+  background:
+    radial-gradient(
+      circle at calc(100% - 64px) 50%,
+      color-mix(in srgb, var(--team-color) 58%, transparent) 0,
+      color-mix(in srgb, var(--team-color) 24%, transparent) 110px,
+      transparent 300px
+    ),
+    var(--surface-2);
+}
+
+/* Always the body face, so Riot IDs stay readable if --display changes. */
+.draft-player__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  font-family: var(--body);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+
+.draft-player__tag {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.draft-player__real-name {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.draft-player__rank {
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.draft-player__unranked {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.draft-player__roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.draft-player__roles li {
+  gap: 12px;
+}
+
+.draft-player__roles li + li {
+  border-top: 0;
+  border-left: 1px solid var(--border);
+}
+
+.draft-player__fill {
+  display: block;
   color: var(--accent);
 }
 
@@ -1200,7 +1325,7 @@ button {
 
 .match__score {
   flex-shrink: 0;
-  /* Body face, not Cinzel: Cinzel draws "1" like a Roman numeral I. */
+  /* Always the body face, so scores stay readable if --display changes. */
   font-family: var(--body);
   font-size: 17px;
   font-weight: 700;

@@ -38,11 +38,12 @@ broken by Nexus time-to-kill, which this site does not track.
 | Route      | What it is                                                           |
 | ---------- | -------------------------------------------------------------------- |
 | `/`        | Tournament home — the name, and a crown that unlocks the nav and shows the start time when clicked. Sections with nothing in them yet (about, rules, prize, location) hide themselves rather than showing empty boxes. |
-| `/rosters` | All six teams, their five lanes, captains, and win–loss records       |
+| `/rosters` | All six teams, their five lanes, captains, and win–loss records, then a card for everyone who signed up (`backend/data/players.csv`) |
 | `/bracket` | "Standings" in the nav — group tables and fixtures, then the knockout stage, champion and tie-breaks |
 | `/admin`   | Login-gated console for teams, rosters, and results. **Local only** — on the published site this route explains itself and the nav link is hidden. |
 
-Everything the site shows comes from three JSON files. **`backend/data/` is the
+Everything the site shows comes from three JSON files, plus `players.csv` for the
+sign-ups. **`backend/data/` is the
 tournament** — the published site is a copy of it.
 
 How those files reach a page depends on where you are running:
@@ -218,6 +219,20 @@ Tournament details that have no admin editor yet — `location`, `prize`,
 `about` and `rules` — are edited directly in `backend/data/tournament.json`
 and published the same way.
 
+### Editing the sign-ups
+
+Edit `backend/data/players.csv` (Excel or Google Sheets can export it), then
+commit and push. It needs these columns, in any order; others are ignored on
+the page but still published with the site, so leave private details out:
+
+```
+Name,Summoner Name,Peak Rank,Main Role,Secondary Role,Reserve
+Alex,Player One#NA1,Diamond II,Top,Mid,
+```
+
+Roles are Top, Jungle, Mid, Bot (or ADC), Support or Fill. Put
+`Yes` under Reserve to list someone in the Reserves section instead.
+
 ### If you ever want live admin saves
 
 Point `render.yaml` at the `Dockerfile` instead (it builds the Rust server and
@@ -248,6 +263,7 @@ frontend/
   scripts/
     sync-data.mjs    copies backend/data into public/ for the static build
   public/roles/      the five lane icons (webp)
+  public/icons/ranks/  rank emblems, one png per tier
   src/
     config.ts        whether this build reads the API or static files
     types.ts         mirrors backend/src/models.rs, plus standings derivation
@@ -265,19 +281,17 @@ frontend/
 
 ## Assets
 
-The five lane icons in `frontend/public/roles/` are Riot's position icons. This
-site is a fan project for a private tournament and is not affiliated with or
+The five lane icons in `frontend/public/roles/` and the rank emblems in
+`frontend/public/icons/ranks/` are Riot's. This site is a fan project for a private tournament and is not affiliated with or
 endorsed by Riot Games.
 
 ## Design
 
-Dark plum ground, gold for anything marking rank or status, Marcellus for
-headings and Inter for everything else. The palette lives as custom properties
+Dark plum ground, gold for anything marking rank or status, and Figtree
+throughout: a free match for Discord's gg sans, which is not licensed for other
+sites. The palette lives as custom properties
 at the top of `styles.css` — changing the theme means changing those tokens, not
 hunting through rules.
-
-Numerals deliberately use the body face: Marcellus and other titling faces draw
-`1` like a Roman numeral, which makes scores and league positions ambiguous.
 
 ## What is next
 

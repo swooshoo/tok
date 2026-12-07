@@ -8,6 +8,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    // src/players.ts imports players.csv from outside this folder.
+    fs: { allow: ['.', '../backend/data'] },
     proxy: {
       '/api': {
         target: process.env.TOK_API_URL ?? 'http://localhost:8080',

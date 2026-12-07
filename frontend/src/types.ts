@@ -47,6 +47,23 @@ export interface Team {
   players: Player[]
 }
 
+/** A preferred lane in the draft pool, where a player may take any of them. */
+export type DraftRole = Role | 'fill'
+
+/** Someone in the draft pool, not on a team yet. Read from players.csv. */
+export interface DraftPlayer {
+  id: string
+  /** Their own name, however much of it they gave. */
+  name: string
+  summonerName: string
+  /** As written on the sign-up, e.g. "Diamond II" or "Master". */
+  peakRank: string
+  mainRole: DraftRole | null
+  secondaryRole: DraftRole | null
+  /** Only plays if someone drops out. */
+  isReserve: boolean
+}
+
 export type MatchState = 'pending' | 'scheduled' | 'live' | 'complete'
 
 export interface MatchSide {
@@ -97,6 +114,31 @@ export const ROLE_LABELS: Record<Role, string> = {
   mid: 'Mid',
   bot: 'Bot',
   support: 'Support',
+}
+
+export const DRAFT_ROLE_LABELS: Record<DraftRole, string> = { ...ROLE_LABELS, fill: 'Fill' }
+
+/** Lanes in order, then anyone happy with any of them. */
+export const DRAFT_ROLE_ORDER: DraftRole[] = [...ROLE_ORDER, 'fill']
+
+/** Each rank's colour, matched to its emblem in public/icons/ranks. Lowest first. */
+export const RANK_COLORS: Record<string, string> = {
+  iron: '#7d655f',
+  bronze: '#b5694f',
+  silver: '#8fa3c4',
+  gold: '#d0a055',
+  platinum: '#2a9bb8',
+  emerald: '#2fbf71',
+  diamond: '#5a7dea',
+  master: '#b14fe0',
+  grandmaster: '#e0492f',
+  challenger: '#49b6f2',
+}
+
+/** The tier in a rank as written: "Diamond II" is "diamond". */
+export function rankTier(rank: string): string | null {
+  const tier = rank.trim().toLowerCase().split(/\s+/)[0]
+  return tier in RANK_COLORS ? tier : null
 }
 
 export function sortByRole(players: Player[]): Player[] {
