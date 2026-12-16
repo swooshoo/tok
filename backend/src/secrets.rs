@@ -1,9 +1,13 @@
-//! Admin credentials, loaded from a gitignored secrets file.
+//! Passwords and passcodes, loaded from a gitignored secrets file.
 //!
-//! Precedence: `TOK_ADMIN_USERNAME` / `TOK_ADMIN_PASSWORD` env vars (handy on
-//! Render) override the file at `TOK_SECRETS_FILE` (default `./secrets.toml`).
-//! There is deliberately no signup flow — you edit the file by hand.
+//! The file is `TOK_SECRETS_FILE` (default `./secrets.toml`). It has two
+//! sections, both edited by hand: `[admin]` for the admin console and
+//! `[draft]` for the live auction draft. There is deliberately no signup flow.
+//!
+//! For the admin login, `TOK_ADMIN_USERNAME` / `TOK_ADMIN_PASSWORD` env vars
+//! (handy on Render) override the file.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
 
@@ -15,14 +19,26 @@ pub struct AdminCredentials {
     pub password: String,
 }
 
+/// Who may join the draft. Nobody gets in without one of these codes.
+#[derive(Debug, Clone, Deserialize)]
+pub struct DraftSecrets {
+    /// Unlocks the host controls: start, pause, resume, undo, reset.
+    pub host: String,
+    /// Each captain's own code, keyed by their summoner name as written in
+    /// `data/draft.json` (case does not matter).
+    #[serde(default)]
+    pub captains: HashMap<String, String>,
+}
+
 #[derive(Debug, Deserialize)]
 struct SecretsFile {
-    admin: AdminCredentials,
+    admin: Option<AdminCredentials>,
+    draft: Option<DraftSecrets>,
 }
 
 #[derive(Debug)]
 pub enum SecretsError {
-    Missing(PathBuf),
+    NoAdmin(PathBuf),
     Unreadable { path: PathBuf, source: std::io::Error },
     Malformed { path: PathBuf, source: toml::de::Error },
 }
@@ -30,7 +46,7 @@ pub enum SecretsError {
 impl std::fmt::Display for SecretsError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            SecretsError::Missing(path) => write!(
+            SecretsError::NoAdmin(path) => write!(
                 f,
                 "no admin credentials found. Copy secrets.example.toml to {} \
                  (or set TOK_ADMIN_USERNAME and TOK_ADMIN_PASSWORD)",
@@ -48,6 +64,25 @@ impl std::fmt::Display for SecretsError {
 
 impl std::error::Error for SecretsError {}
 
+fn secrets_path() -> PathBuf {
+    PathBuf::from(std::env::var("TOK_SECRETS_FILE").unwrap_or_else(|_| "secrets.toml".to_string()))
+}
+
+/// `None` when there is no secrets file at all.
+fn read_file() -> Result<Option<SecretsFile>, SecretsError> {
+    let path = secrets_path();
+    if !path.exists() {
+        return Ok(None);
+    }
+    let raw = fs::read_to_string(&path).map_err(|source| SecretsError::Unreadable {
+        path: path.clone(),
+        source,
+    })?;
+    toml::from_str(&raw)
+        .map(Some)
+        .map_err(|source| SecretsError::Malformed { path, source })
+}
+
 impl AdminCredentials {
     pub fn load() -> Result<Self, SecretsError> {
         if let (Ok(username), Ok(password)) = (
@@ -59,25 +94,22 @@ impl AdminCredentials {
             return Ok(Self { username, password });
         }
 
-        let path = PathBuf::from(
-            std::env::var("TOK_SECRETS_FILE").unwrap_or_else(|_| "secrets.toml".to_string()),
-        );
-        if !path.exists() {
-            return Err(SecretsError::Missing(path));
-        }
-
-        let raw = fs::read_to_string(&path).map_err(|source| SecretsError::Unreadable {
-            path: path.clone(),
-            source,
-        })?;
-        let parsed: SecretsFile =
-            toml::from_str(&raw).map_err(|source| SecretsError::Malformed { path, source })?;
-        Ok(parsed.admin)
+        read_file()?
+            .and_then(|file| file.admin)
+            .ok_or_else(|| SecretsError::NoAdmin(secrets_path()))
     }
 
     /// Constant-ish comparison. Not timing-safe, which is fine for a league of
     /// friends behind a single shared login.
     pub fn matches(&self, username: &str, password: &str) -> bool {
         self.username == username && self.password == password
+    }
+}
+
+impl DraftSecrets {
+    /// `None` when the file has no `[draft]` section: the draft then turns
+    /// every passcode away and says why.
+    pub fn load() -> Result<Option<Self>, SecretsError> {
+        Ok(read_file()?.and_then(|file| file.draft))
     }
 }

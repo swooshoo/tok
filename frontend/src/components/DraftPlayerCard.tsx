@@ -75,7 +75,7 @@ function RoleCell({ role, label }: { role: DraftRole | null; label: string }) {
 }
 
 /** There is no lane art for "any lane", so this draws a star in its place. */
-function FillIcon() {
+export function FillIcon() {
   return (
     <svg className="draft-player__fill" width={24} height={24} viewBox="0 0 24 24">
       <path d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z" fill="currentColor" />

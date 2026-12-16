@@ -1,0 +1,245 @@
+// The live draft's connection to its server (backend/src/routes/draft.rs).
+//
+// The server holds the draft and runs every rule and clock; this page only
+// shows what it sends and passes on what the captain or host clicks. Nothing
+// about the draft is sent until a passcode gets in.
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+import type { DraftPlayer } from './types'
+
+export interface DraftTeam {
+  /** The captain's summoner name. */
+  id: string
+  name: string
+  color: string
+  budget: number
+  money: number
+  /** Spots still to fill. */
+  needed: number
+  /** Money left minus $1 for each other open spot. */
+  maxBid: number
+  captain: string
+  /** Player ids, captain first. */
+  roster: string[]
+  /** One per lane, top to support: who plays it, or null while it is open. */
+  lineup: (string | null)[]
+  /** Pool players this team may take without breaking the lane lock. */
+  eligible: string[]
+}
+
+export interface Auction {
+  player: string
+  nominator: number
+  leader: number
+  amount: number
+}
+
+export interface Sale {
+  player: string
+  team: number
+  amount: number
+}
+
+/** Opaque to the page: kept by the host as a backup and sent back to restore. */
+export type Snapshot = { started: boolean; sales: unknown[] } & Record<string, unknown>
+
+export type DraftStatus = 'waiting' | 'nominating' | 'bidding' | 'paused' | 'done'
+
+export interface DraftState {
+  status: DraftStatus
+  /** Server time (ms) the current clock runs out. */
+  deadline: number | null
+  /** While paused mid-auction: the time it had left. */
+  remaining: number | null
+  /** Why it is paused. */
+  reason: string | null
+  /** The team whose turn it is to put a player up. */
+  nominator: number | null
+  auction: Auction | null
+  /** The teams after the current one, as things stand. */
+  upcoming: number[]
+  nominateSeconds: number
+  bidSeconds: number
+  teams: DraftTeam[]
+  players: DraftPlayer[]
+  sales: Sale[]
+  snapshot: Snapshot
+}
+
+export interface Seat {
+  /** The team this page bids for, if a captain's code was entered. */
+  team: number | null
+  host: boolean
+}
+
+type ServerMessage =
+  | { type: 'state'; serverNow: number; state: DraftState }
+  | { type: 'joined'; team: number | null; host: boolean }
+  | { type: 'refused'; message: string }
+  | { type: 'error'; message: string }
+
+export type ClientMessage =
+  | { type: 'nominate'; player: string; amount: number }
+  | { type: 'bid'; amount: number }
+  | { type: 'host'; action: 'start' | 'pause' | 'resume' | 'cancel' | 'undo' | 'reset' }
+  | { type: 'restore'; snapshot: Snapshot }
+
+export type Connection = 'connecting' | 'open' | 'lost'
+
+/** Codes that got in, so a refresh or a dropped connection rejoins by itself. */
+const CODES_KEY = 'tok-draft-codes'
+/** The host's copy of the draft, in case the server loses it. */
+export const BACKUP_KEY = 'tok-draft-backup'
+
+/**
+ * The static site and the draft server live at different addresses on
+ * Render, so the build is told where the draft is (VITE_DRAFT_URL). Locally
+ * Vite passes /api through to the Rust server.
+ */
+function socketUrl() {
+  const server: string | undefined = import.meta.env.VITE_DRAFT_URL
+  const url = new URL('/api/draft/ws', server || window.location.href)
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+  return url.href
+}
+
+function savedCodes(): string[] {
+  try {
+    const codes: unknown = JSON.parse(localStorage.getItem(CODES_KEY) ?? '[]')
+    return Array.isArray(codes) ? codes.filter((code) => typeof code === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+function saveCodes(codes: string[]) {
+  localStorage.setItem(CODES_KEY, JSON.stringify([...new Set(codes)]))
+}
+
+export interface Notice {
+  id: number
+  message: string
+}
+
+export function useDraft() {
+  const [connection, setConnection] = useState<Connection>('connecting')
+  const [seat, setSeat] = useState<Seat>({ team: null, host: false })
+  const [state, setState] = useState<DraftState | null>(null)
+  /** Add to Date.now() to get the server's time. */
+  const [offset, setOffset] = useState(0)
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  /** Joining with saved codes after a (re)connect: hide the passcode form. */
+  const [rejoining, setRejoining] = useState(savedCodes().length > 0)
+
+  const socket = useRef<WebSocket | null>(null)
+  /** Codes sent and not yet answered, oldest first. Answers come in order. */
+  const pending = useRef<string[]>([])
+
+  useEffect(() => {
+    let closed = false
+    let retry: number | undefined
+    let attempts = 0
+
+    const connect = () => {
+      setConnection('connecting')
+      const ws = new WebSocket(socketUrl())
+      socket.current = ws
+
+      ws.onopen = () => {
+        attempts = 0
+        setConnection('open')
+        setSeat({ team: null, host: false })
+        const codes = savedCodes()
+        setRejoining(codes.length > 0)
+        pending.current = [...codes]
+        for (const code of codes) ws.send(JSON.stringify({ type: 'join', code }))
+      }
+
+      ws.onmessage = (event) => {
+        const message = JSON.parse(String(event.data)) as ServerMessage
+        switch (message.type) {
+          case 'state':
+            setOffset(message.serverNow - Date.now())
+            setState(message.state)
+            break
+          case 'joined': {
+            const code = pending.current.shift()
+            if (code) saveCodes([...savedCodes(), code])
+            setSeat({ team: message.team, host: message.host })
+            setRefusal(null)
+            setRejoining(pending.current.length > 0)
+            break
+          }
+          case 'refused': {
+            const code = pending.current.shift()
+            saveCodes(savedCodes().filter((saved) => saved !== code))
+            setRefusal(message.message)
+            setRejoining(pending.current.length > 0)
+            break
+          }
+          case 'error':
+            setNotice({ id: Date.now(), message: message.message })
+            break
+        }
+      }
+
+      ws.onclose = () => {
+        if (closed) return
+        setConnection('lost')
+        // 1 s, 2 s, 4 s, then every 5 s: the free Render plan can take a
+        // minute to wake the server.
+        retry = window.setTimeout(connect, Math.min(1000 * 2 ** attempts, 5000))
+        attempts += 1
+      }
+    }
+
+    connect()
+    return () => {
+      closed = true
+      window.clearTimeout(retry)
+      socket.current?.close()
+    }
+  }, [])
+
+  const send = useCallback((message: ClientMessage) => {
+    if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(message))
+    else setNotice({ id: Date.now(), message: 'Not connected to the draft. Trying again…' })
+  }, [])
+
+  const join = useCallback((code: string) => {
+    const ws = socket.current
+    if (ws?.readyState !== WebSocket.OPEN) {
+      setRefusal('Not connected to the draft yet. Try again in a moment.')
+      return
+    }
+    setRefusal(null)
+    pending.current.push(code)
+    ws.send(JSON.stringify({ type: 'join', code }))
+  }, [])
+
+  /** Forgets this device's codes and starts over. */
+  const leave = useCallback(() => {
+    saveCodes([])
+    setState(null)
+    setSeat({ team: null, host: false })
+    socket.current?.close()
+  }, [])
+
+  const joined = seat.host || seat.team !== null
+  return { connection, seat, joined, rejoining, state, offset, refusal, notice, send, join, leave }
+}
+
+/** Milliseconds left on a server deadline, updated several times a second. */
+export function useCountdown(deadline: number | null, offset: number) {
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    if (deadline === null) return
+    const timer = window.setInterval(() => setNow(Date.now()), 100)
+    return () => window.clearInterval(timer)
+  }, [deadline])
+
+  return deadline === null ? 0 : Math.max(0, deadline - (now + offset))
+}

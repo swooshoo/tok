@@ -23,3 +23,7 @@ Thumbs.db
 # --- logs ------------------------------------------------------------------
 *.log
 npm-debug.log*
+
+# --- live draft --------------------------------------------------------------
+# Saved after every change so a restart can pick up where it left off.
+draft-state.json

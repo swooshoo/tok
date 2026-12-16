@@ -3,7 +3,12 @@
 //! Serves the JSON API under `/api` and, in production, the compiled React
 //! bundle for everything else. In development you run Vite separately and it
 //! proxies `/api` here (see `frontend/vite.config.ts`).
+//!
+//! With `TOK_MODE=draft` it runs only the live draft (`/api/draft/...`): no
+//! tournament data, no admin and no login needed. That is how it runs on
+//! Render, next to the static site.
 
+mod draft;
 mod models;
 mod routes;
 mod secrets;
@@ -20,7 +25,9 @@ use tower_http::services::{ServeDir, ServeFile};
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::EnvFilter;
 
-use secrets::AdminCredentials;
+use draft::Draft;
+use routes::draft::DraftHub;
+use secrets::{AdminCredentials, DraftSecrets};
 use session::SessionStore;
 use store::Store;
 
@@ -60,37 +67,65 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let seed_dir = PathBuf::from(
         std::env::var("TOK_SEED_DIR").unwrap_or_else(|_| data_dir.display().to_string()),
     );
-    let store = Arc::new(Store::load(&data_dir, &seed_dir)?);
-    let admin = Arc::new(AdminCredentials::load()?);
-    tracing::info!(
-        data_dir = %data_dir.display(),
-        admin_user = %admin.username,
-        "loaded tournament data"
-    );
+    let draft_only = std::env::var("TOK_MODE").is_ok_and(|mode| mode.eq_ignore_ascii_case("draft"));
 
-    let state = AppState {
-        store,
-        admin,
-        sessions: Arc::new(SessionStore::default()),
-        writes: Arc::new(tokio::sync::Mutex::new(())),
+    // The draft reads players.csv and draft.json, which are never edited by
+    // the server, so it takes them from the seed copies.
+    let draft_hub = match Draft::load(&seed_dir) {
+        Ok(draft) => Some(DraftHub::start(draft, DraftSecrets::load()?)?),
+        // The draft is the whole point of draft mode; elsewhere the rest of
+        // the site still runs without it.
+        Err(error) if !draft_only => {
+            tracing::warn!(%error, "the live draft is off");
+            None
+        }
+        Err(error) => return Err(error.into()),
     };
 
     // The /api subtree gets its own fallback so an unknown endpoint answers
     // with a JSON 404 instead of falling through to the SPA's index.html — a
     // client fetch would otherwise try to parse a page of HTML as JSON.
-    let api = Router::new()
-        .merge(routes::public::router())
-        .nest("/admin", routes::admin::router())
-        .fallback(api_not_found);
+    let mut api = Router::new();
+    if let Some(hub) = draft_hub {
+        api = api.merge(routes::draft::router(hub));
+    }
 
-    let mut app = Router::new().nest("/api", api);
+    if draft_only {
+        tracing::info!("draft mode: serving the live draft only");
+    } else {
+        let store = Arc::new(Store::load(&data_dir, &seed_dir)?);
+        let admin = Arc::new(AdminCredentials::load()?);
+        tracing::info!(
+            data_dir = %data_dir.display(),
+            admin_user = %admin.username,
+            "loaded tournament data"
+        );
+
+        let state = AppState {
+            store,
+            admin,
+            sessions: Arc::new(SessionStore::default()),
+            writes: Arc::new(tokio::sync::Mutex::new(())),
+        };
+
+        api = api.merge(
+            Router::new()
+                .merge(routes::public::router())
+                .nest("/admin", routes::admin::router())
+                .with_state(state),
+        );
+    }
+
+    let mut app = Router::new().nest("/api", api.fallback(api_not_found));
 
     // Serve the built frontend when it is present, falling back to index.html
     // so client-side routes like /bracket survive a hard refresh.
     let static_dir = PathBuf::from(
         std::env::var("TOK_STATIC_DIR").unwrap_or_else(|_| "../frontend/dist".to_string()),
     );
-    if static_dir.join("index.html").is_file() {
+    if draft_only {
+        // The pages come from the static site.
+    } else if static_dir.join("index.html").is_file() {
         tracing::info!(static_dir = %static_dir.display(), "serving frontend bundle");
         let index = static_dir.join("index.html");
         // `fallback`, not `not_found_service`: the latter forces the response
@@ -106,8 +141,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     let app = app
         .layer(TraceLayer::new_for_http())
-        .layer(cors_layer())
-        .with_state(state);
+        .layer(cors_layer());
 
     let port: u16 = std::env::var("PORT")
         .ok()

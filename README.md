@@ -6,9 +6,10 @@ three Swiss rounds, one crown.
 **Starts Saturday 9 January 2027, 9:00 AM PST.**
 
 - **Frontend** — React + TypeScript (Vite), React Router
-- **Backend** — Rust (Axum), JSON files on disk. Runs locally only; it is the
-  admin tool, not part of the published site.
-- **Deploy** — Render, as a free static site
+- **Backend** — Rust (Axum), JSON files on disk. Locally it is the admin tool;
+  in production it runs only the live draft.
+- **Deploy** — Render, as a free static site, plus a small Rust server for the
+  live draft
 
 ## Format
 
@@ -34,6 +35,7 @@ semifinals are filled in, because the site does not track what breaks it.
 | `/`        | Tournament home — the name, and a crown that unlocks the nav and shows the start time when clicked. Sections with nothing in them yet (about, rules, prize, location) hide themselves rather than showing empty boxes. |
 | `/rosters` | All six teams, their five lanes, captains, and win–loss records, then a card for everyone who signed up (`backend/data/players.csv`) |
 | `/bracket` | "Standings" in the nav — the Swiss stage as a flow chart, then the knockout stage and champion. Tie-break rules are behind the info button |
+| `/draft`   | The live auction draft. Captains and the host only, by passcode; not in the nav. See [The live draft](#the-live-draft). |
 | `/admin`   | Login-gated console for teams, rosters, and results. **Local only** — on the published site this route explains itself and the nav link is hidden. |
 
 Everything the site shows comes from three JSON files, plus `players.csv` for the
@@ -170,7 +172,9 @@ Sessions are held in memory, so restarting the server signs the admin out.
 | `TOK_DATA_DIR`     | `data`             | Where the live JSON data lives                 |
 | `TOK_SEED_DIR`     | same as data dir   | Files copied in if the data dir is missing any |
 | `TOK_STATIC_DIR`   | `../frontend/dist` | Bundle to serve, if one has been built         |
-| `TOK_SECRETS_FILE` | `secrets.toml`     | Admin credentials file                         |
+| `TOK_SECRETS_FILE` | `secrets.toml`     | Admin login and draft passcodes                |
+| `TOK_MODE`         | (unset)            | `draft` runs the live draft only, no admin     |
+| `TOK_DRAFT_STATE_FILE` | `draft-state.json` | Where the draft is saved after every change |
 | `TOK_ALLOW_CORS`   | on in debug builds | Permissive CORS, for the Vite dev server       |
 | `RUST_LOG`         | `tok_backend=info` | Log filter                                     |
 
@@ -184,8 +188,9 @@ keep awake, free. Render builds the React bundle and publishes the tournament
 JSON alongside it.
 
 In Render choose **New > Blueprint** and point it at this repo. `render.yaml`
-does the rest — there is nothing to configure and no environment variables to
-set, because there are no secrets in play on the published site.
+does the rest for the site itself: there are no secrets in play on it. The one
+exception is the live draft, which has its own server and a few steps of its
+own (see [Putting the draft on Render](#putting-the-draft-on-render)).
 
 Two consequences worth being clear about:
 
@@ -227,6 +232,71 @@ Alex,Player One#NA1,Diamond II,Top,Mid,
 Roles are Top, Jungle, Mid, Bot (or ADC), Support or Fill. Put
 `Yes` under Reserve to list someone in the Reserves section instead.
 
+## The live draft
+
+`/draft` is a live auction: six captains, 24 players (everyone in
+`players.csv` except the captains and the reserves), each team buys four.
+
+**The rules**, all enforced by the server (`backend/src/draft.rs`):
+
+- Captains take turns putting a player up, in snake order: the order in
+  `data/draft.json` (lowest-ranked captain first), then back the other way.
+  A team that is full is skipped.
+- Putting a player up opens the bidding at $1, or any opening bid the captain
+  picks. Each raise restarts the bid clock; when it runs out the top bidder
+  buys the player.
+- A team must keep $1 for every other spot it still has to fill, so its
+  highest bid is *money left − (spots left − 1)*.
+- **Lane lock**: a team can only take a player who fits one of its open lanes
+  (main or secondary, any lane for Fill), and never one that would leave some
+  team unable to fill all five lanes from who is left.
+- If a captain does not put a player up in time, the draft pauses until the
+  host resumes it.
+
+**Setup** lives in two places:
+
+- `backend/data/draft.json` (committed, not secret): the captains in
+  first-round order, each team's name, colour and budget, and the two clock
+  lengths in seconds.
+- `[draft]` in `secrets.toml` (never committed): the host code and one code
+  per captain, keyed by summoner name. See `secrets.example.toml`. Change
+  them, restart the server, and send each captain only their own.
+
+**Who sees what.** Nothing about the draft is sent until a passcode gets in, so
+there are no spectators. A captain's code bids for their team; the host code
+adds start, pause, resume, call off, undo last sale, reset and download
+results. A captain who also hosts adds the host code under the stage. The
+page remembers codes on that device, so a refresh rejoins by itself.
+
+**If the server restarts**, it reloads `draft-state.json` and comes back
+paused. On Render that file is lost when the service sleeps or redeploys,
+so the host's browser keeps its own copy: a **Restore backup** button appears
+for the host whenever that copy is further along than the server.
+
+**Locally** it runs with everything else: `cargo run`, `npm run dev`, then
+<http://localhost:5173/draft>. Open a few browser windows (or private
+windows, since codes are remembered per browser) to play several captains.
+
+### Putting the draft on Render
+
+The static site cannot run an auction, so the blueprint adds a second service,
+`tournament-of-kings-draft`: the same Rust server with `TOK_MODE=draft`, which
+serves only the draft's WebSocket.
+
+1. Push, then in Render sync the blueprint (or **New > Blueprint** the first
+   time). It creates the draft service.
+2. On the draft service, **Environment > Secret Files**: add a file named
+   `secrets.toml` holding just the `[draft]` section with the real codes.
+3. Copy the draft service's address (`https://….onrender.com`). On the static
+   site, set `VITE_DRAFT_URL` to it under **Environment**, then redeploy the
+   static site so the page knows where to connect.
+4. Open `/draft` on the live site and try the host code.
+
+On the free plan the draft server sleeps after 15 quiet minutes and takes up to
+a minute to wake, and sleeping wipes its saved state. For draft day, switch it
+to **Starter** (about $7 a month, billed by the hour), and do not push to
+`backend/` during the draft: that redeploys the service mid-auction.
+
 ### If you ever want live admin saves
 
 Point `render.yaml` at the `Dockerfile` instead (it builds the Rust server and
@@ -239,20 +309,23 @@ saves disappear, which is exactly why the site is static today.
 ## Project layout
 
 ```
-render.yaml          the static-site blueprint Render reads
+render.yaml          the Render blueprint: the static site and the draft server
 Dockerfile           unused; the web-service path, kept for reference
 backend/
   src/
-    main.rs          server setup, routing, static file serving
+    main.rs          server setup, routing, static file serving, draft-only mode
+    draft.rs         the live draft's rules, lane lock and save format
     models.rs        data shapes, shared with the client via camelCase JSON
     store.rs         JSON file store, in-memory cache, atomic writes, seeding
-    secrets.rs       admin credentials loading
+    secrets.rs       admin login and draft passcodes
     session.rs       in-memory bearer tokens
     routes/
       public.rs      GET tournament / teams / bracket
       admin.rs       login plus the team, roster, and bracket editors
+      draft.rs       the draft's WebSocket: passcodes, clock, broadcasts
   data/              THE TOURNAMENT. Three JSON files, the source of truth
-                     for both the local server and the published site.
+                     for both the local server and the published site, plus
+                     players.csv (sign-ups) and draft.json (draft setup).
 frontend/
   scripts/
     sync-data.mjs    copies backend/data into public/ for the static build
@@ -262,13 +335,16 @@ frontend/
     config.ts        whether this build reads the API or static files
     types.ts         mirrors backend/src/models.rs
     swiss.ts         Swiss records, standings and who goes through
+    players.ts       reads players.csv into the player cards
+    draft.ts         the draft page's connection to the draft server
     auth.tsx         admin session context
     api/
       client.ts      fetch wrapper, typed endpoints
       useResource.ts load-on-mount hook with abort handling
     components/      Layout (nav + footer), icons, RoleIcon, loading/error states
     pages/
-      TournamentPage.tsx  RostersPage.tsx  BracketPage.tsx  AdminPage.tsx
+      TournamentPage.tsx  RostersPage.tsx  BracketPage.tsx  DraftPage.tsx
+      AdminPage.tsx
       admin/         TeamsAdmin, RostersAdmin, BracketAdmin, shared types
     styles.css       theme and public pages
     styles-admin.css admin console

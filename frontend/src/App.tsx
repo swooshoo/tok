@@ -4,6 +4,7 @@ import { Link, Route, Routes, useLocation } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { AdminPage } from './pages/AdminPage'
 import { BracketPage } from './pages/BracketPage'
+import { DraftPage } from './pages/DraftPage'
 import { RostersPage } from './pages/RostersPage'
 import { TournamentPage } from './pages/TournamentPage'
 
@@ -16,6 +17,7 @@ export function App() {
           <Route index element={<TournamentPage />} />
           <Route path="rosters" element={<RostersPage />} />
           <Route path="bracket" element={<BracketPage />} />
+          <Route path="draft" element={<DraftPage />} />
           <Route path="admin" element={<AdminPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>

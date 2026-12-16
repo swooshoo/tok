@@ -1,4 +1,4 @@
-# Render blueprint — a static site.
+# Render blueprint — a static site, plus a small server for the live draft.
 #
 # There is no server in production. Render builds the React bundle and
 # publishes it along with the three tournament JSON files, copied out of
@@ -7,6 +7,10 @@
 # That means: free, no cold starts, nothing to keep awake — and no admin
 # saves on the live site. The tournament is edited locally and redeployed;
 # see "Editing the tournament" in the README.
+#
+# The live auction draft (/draft) cannot be static: everyone has to see each
+# bid the moment it lands. That one page talks to the second service below,
+# which runs only the draft. See "The live draft" in the README.
 #
 # To deploy: in Render choose New > Blueprint and point it at this repo.
 
@@ -22,6 +26,13 @@ services:
     buildCommand: cd frontend && npm ci && npm run build
     staticPublishPath: frontend/dist
 
+    envVars:
+      # Where the draft page finds the draft server, e.g.
+      # https://tournament-of-kings-draft.onrender.com. Set it in the
+      # dashboard once that service has its address, then redeploy this site.
+      - key: VITE_DRAFT_URL
+        sync: false
+
     # Client-side routing: /rosters and /bracket are not real files, so every
     # unmatched path has to return index.html and let React Router sort it out.
     routes:
@@ -35,3 +46,23 @@ services:
       - path: /data/*
         name: Cache-Control
         value: no-cache
+
+  # The live draft: the Rust server with TOK_MODE=draft, which serves only
+  # /api/draft (a WebSocket). No tournament data, no admin, no pages.
+  - type: web
+    name: tournament-of-kings-draft
+    runtime: rust
+    # Free sleeps after 15 idle minutes and wakes slowly. Switch to Starter
+    # for draft day, then back.
+    plan: free
+    rootDir: backend
+    buildCommand: cargo build --release
+    startCommand: ./target/release/tok-backend
+    healthCheckPath: /api/draft/health
+    envVars:
+      - key: TOK_MODE
+        value: draft
+      # Upload secrets.toml (with the [draft] passcodes) as a Secret File in
+      # the dashboard. Render puts it here; it is never in the repo.
+      - key: TOK_SECRETS_FILE
+        value: /etc/secrets/secrets.toml

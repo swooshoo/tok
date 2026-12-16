@@ -123,8 +123,37 @@ one line below it.
   get their own section. The sign-up form's dates, comments and current rank
   were left out on purpose, and last names cut to initials, because the whole
   file is published.
-- A live auction draft page is planned but on hold until Rosters is done. It
-  needs a web service.
+
+## Draft (`/draft`, `DraftPage.tsx`)
+
+Built 2026-12-15. README "The live draft" has the rules and the Render steps.
+
+- The server owns everything (`backend/src/draft.rs` for rules,
+  `routes/draft.rs` for the WebSocket at `/api/draft/ws`); the page only shows
+  state and sends clicks. Reserves are left out, so the pool is the 24
+  non-captains.
+- User's choices: captains and host only (no spectators, nothing sent before a
+  passcode); **safe lock** (a bid must fit an open lane, and the server
+  checks with a bipartite matching that every team can still fill five lanes);
+  lowest-ranked captain nominates first, snake order; a missed nomination
+  **pauses** until the host resumes.
+- Passcodes are in `[draft]` of `secrets.toml`, never committed and never to be
+  read or printed. The local file has test codes (`host-test`, `ben-test`,
+  `aaron-test`, `elliot-test`, `preston-test`, `eliot-test`, `alan-test`) that
+  the user should replace before the real draft.
+- `data/draft.json`: captains in first-round order (Ben, Aaron, Elliot,
+  Preston, Eliot, Alan), budgets Platinum $200 / Emerald $190 / Diamond $175
+  (proposed, not yet confirmed by the user), 20 s to nominate, 10 s bid clock.
+  Team names are placeholders ("Team Ben").
+- Production: a second Render service with `TOK_MODE=draft` (no admin, no
+  data), passcodes as a Secret File, and `VITE_DRAFT_URL` on the static site.
+  The host's browser keeps a backup (`tok-draft-backup` in localStorage) with a
+  Restore button, because Render's disk is wiped on sleep or redeploy.
+- Not in the nav (pending the user's call). Results come out as a JSON
+  download from the host bar; copying them into `teams.json` is still by hand.
+- Tested with `cargo test` (rules, plus 100 random drafts that must all
+  finish) and by scripting captains over WebSockets
+  (`node` with its built-in `WebSocket`).
 
 ## Open ideas (not decided)
 

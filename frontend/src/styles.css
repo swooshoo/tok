@@ -2110,3 +2110,674 @@ button {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   Draft page
+   ========================================================================== */
+
+.draft__head {
+  align-items: center;
+}
+
+.draft__who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.draft__team-pill {
+  border-color: color-mix(in srgb, var(--team-color) 55%, transparent);
+  background: color-mix(in srgb, var(--team-color) 14%, var(--surface-2));
+  color: var(--text);
+}
+
+.draft__section {
+  margin-top: 44px;
+}
+
+.draft__count {
+  margin-left: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--text-muted);
+}
+
+.draft-gate__wait {
+  margin: 0 0 16px;
+  text-align: center;
+}
+
+/* --- the auction block --- */
+
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  align-items: center;
+  gap: 32px;
+  padding: 28px;
+}
+
+.stage__lot {
+  display: grid;
+  min-height: 220px;
+}
+
+.stage__empty {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--accent-deep);
+}
+
+.stage__sold {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+
+.stage__sold-name {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.stage__sold-to {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.stage__sold-to strong {
+  color: var(--accent-bright);
+}
+
+.stage__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.stage__title {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 32px);
+}
+
+.stage__detail {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--text-muted);
+}
+
+.stage__bid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Re-mounted on every new bid, so it pops each time the price goes up. */
+.stage__amount {
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #fff9e9 8%, #dcb85f 58%, #9a7529 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: bidPop 0.35s ease-out;
+}
+
+@keyframes bidPop {
+  from {
+    transform: scale(1.2);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.stage__leader {
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--team-color) 60%, transparent);
+  background: color-mix(in srgb, var(--team-color) 16%, transparent);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.stage__frozen {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.stage__opening {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.stage__opening label,
+.stage__next-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.stage__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 4px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.stage__next-team {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.stage__next-team::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--team-color);
+}
+
+/* --- clock --- */
+
+.clock {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.clock__seconds {
+  min-width: 2ch;
+  font-size: 30px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock__bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.clock__fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-deep), var(--accent-bright));
+  transform-origin: left;
+  transition: transform 0.1s linear;
+}
+
+.clock--late .clock__seconds {
+  color: var(--live-text);
+}
+
+.clock--late .clock__fill {
+  background: #ef5d50;
+}
+
+/* --- bidding --- */
+
+.bid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bid__quick,
+.bid__custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.bid__btn {
+  min-width: 88px;
+  padding: 12px 18px;
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bid__blocked {
+  margin: 0;
+  padding: 10px 13px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.bid__max {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-deep);
+  overflow: hidden;
+}
+
+.stepper button {
+  width: 36px;
+  border: 0;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 18px;
+}
+
+.stepper button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.stepper input[type='number'] {
+  width: 64px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.stepper input::-webkit-inner-spin-button,
+.stepper input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+/* --- host --- */
+
+.draft-host {
+  margin: 18px 0 0;
+}
+
+.draft-host__label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.draft-host__spacer {
+  flex: 1;
+}
+
+.draft-host-join {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+
+.draft-host-join__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-dim);
+  font-size: 13px;
+  text-decoration: underline;
+}
+
+.draft-host-join input {
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-deep);
+  color: var(--text);
+  font: inherit;
+}
+
+.draft-host-join__error {
+  color: var(--live-text);
+}
+
+/* --- teams --- */
+
+.draft-teams {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.draft-team,
+.draft-team:hover {
+  border: 2px solid color-mix(in srgb, var(--team-color) 50%, var(--border));
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Whose turn it is to put a player up. */
+.draft-team.is-up {
+  border-color: var(--team-color);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--team-color) 35%, transparent);
+}
+
+.draft-team.is-leading {
+  border-color: var(--accent);
+  box-shadow: 0 0 26px rgba(217, 180, 90, 0.3);
+}
+
+.draft-team .team__head {
+  padding: 14px 18px;
+}
+
+.draft-team__you {
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: var(--accent-wash);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent-bright);
+  vertical-align: middle;
+}
+
+.draft-team__status {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.draft-team__money {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.draft-team__cash {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--accent-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.draft-team__max {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.draft-team__lanes li {
+  gap: 12px;
+  padding: 9px 18px;
+}
+
+.draft-team__lanes li.is-open .roster__name {
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.draft-team__lanes li.is-open .role-icon {
+  opacity: 0.35;
+}
+
+.draft-team__price {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- pool --- */
+
+.pool {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.pool-card {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+.pool-card.is-pickable {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+
+.pool-card.is-pickable:hover {
+  border-color: var(--accent);
+  background: var(--surface-2);
+  box-shadow: 0 0 22px rgba(217, 180, 90, 0.18);
+}
+
+.pool-card.is-blocked {
+  opacity: 0.45;
+}
+
+.pool-card.is-on-block {
+  border-color: var(--accent);
+  opacity: 1;
+}
+
+.pool-card__rank {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.pool-card__who {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pool-card__name {
+  font-size: 15px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pool-card__real {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pool-card__roles {
+  display: flex;
+  gap: 4px;
+}
+
+.role-chip {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--accent);
+}
+
+.role-chip .draft-player__fill {
+  width: 16px;
+  height: 16px;
+}
+
+.pool-card__action,
+.pool-card__note {
+  grid-column: 2 / -1;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.pool-card__note {
+  color: var(--text-dim);
+}
+
+.pool-card__note--live {
+  color: var(--accent-bright);
+}
+
+/* --- sold --- */
+
+.sold {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 8px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sold li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-left: 3px solid var(--team-color);
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 14px;
+}
+
+.sold__pick {
+  font-size: 12px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.sold__name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sold__team {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.sold__price {
+  font-weight: 700;
+  color: var(--accent-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 50;
+  max-width: min(520px, calc(100vw - 32px));
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--live-border);
+  background: #2a1416;
+  color: var(--live-text);
+  font-size: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  transform: translateX(-50%);
+}
+
+@media (max-width: 960px) {
+  .draft-teams {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    padding: 18px;
+  }
+
+  .stage__lot {
+    min-height: 0;
+  }
+
+  .stage__empty {
+    min-height: 110px;
+  }
+
+  .stage__amount {
+    font-size: 44px;
+  }
+}
+
+@media (max-width: 640px) {
+  .draft-teams {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage__amount {
+    animation: none;
+  }
+
+  .clock__fill {
+    transition: none;
+  }
+}

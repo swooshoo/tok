@@ -14,6 +14,8 @@ export default defineConfig({
       '/api': {
         target: process.env.TOK_API_URL ?? 'http://localhost:8080',
         changeOrigin: true,
+        // The live draft talks over a WebSocket at /api/draft/ws.
+        ws: true,
       },
     },
   },
