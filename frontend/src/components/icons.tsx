@@ -73,6 +73,16 @@ export function UserPlus({ size = 20, className }: IconProps) {
   )
 }
 
+/** A filled-in person: links to a player's profile. */
+export function User({ size = 20, className }: IconProps) {
+  return (
+    <svg {...base(size)} fill="currentColor" stroke="none" className={className}>
+      <circle cx="12" cy="7.5" r="4.5" />
+      <path d="M3.5 20.2c0-3.6 2.9-6.2 6.4-6.2h4.2c3.5 0 6.4 2.6 6.4 6.2 0 .7-.5 1.3-1.2 1.3H4.7c-.7 0-1.2-.6-1.2-1.3z" />
+    </svg>
+  )
+}
+
 export function Sitemap({ size = 20, className }: IconProps) {
   return (
     <svg {...base(size)} className={className}>

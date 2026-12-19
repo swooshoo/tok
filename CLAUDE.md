@@ -137,18 +137,71 @@ Built 2026-12-15. README "The live draft" has the rules and the Render steps.
   checks with a bipartite matching that every team can still fill five lanes);
   lowest-ranked captain nominates first, snake order; a missed nomination
   **pauses** until the host resumes.
-- Passcodes are in `[draft]` of `secrets.toml`, never committed and never to be
-  read or printed. The local file has test codes (`host-test`, `ben-test`,
-  `aaron-test`, `elliot-test`, `preston-test`, `eliot-test`, `alan-test`) that
-  the user should replace before the real draft.
+- Passcodes are in `[draft]` of `secrets.toml`, which is never committed. The
+  user said on 2026-12-19 that reading and editing it is fine (low-stakes
+  site). The local file has test codes (`host-test`, `ben-test`, `aaron-test`,
+  `elliot-test`, `preston-test`, `alan-test`) that the user should replace
+  before the real draft.
+- One code for the host (2026-12-19, user's request): the user hosts and
+  captains Team Eliot, so `"host": "Swooshoo#4444"` in `draft.json` makes the
+  host code join as host and as that team. A captain code for the host's team
+  is skipped with a startup warning (not an error, so an old secrets file
+  still starts). The "Hosting? Add the host code" link was removed.
 - `data/draft.json`: captains in first-round order (Ben, Aaron, Elliot,
-  Preston, Eliot, Alan), budgets Platinum $200 / Emerald $190 / Diamond $175
-  (proposed, not yet confirmed by the user), 20 s to nominate, 10 s bid clock.
+  Preston, Eliot, Alan), budgets set by the user on 2026-12-18 (Ben $195,
+  Aaron $205, Elliot $210, Preston $190, Eliot $185, Alan $190), 20 s to
+  nominate, 10 s bid clock.
   Team names are placeholders ("Team Ben").
 - Production: a second Render service with `TOK_MODE=draft` (no admin, no
   data), passcodes as a Secret File, and `VITE_DRAFT_URL` on the static site.
   The host's browser keeps a backup (`tok-draft-backup` in localStorage) with a
   Restore button, because Render's disk is wiped on sleep or redeploy.
+- Pool (2026-12-18, user's requests): two cards across; each card reads
+  rank emblem, main role, secondary role, then Riot ID and name, with no rank
+  text, and the rank's colour glows out from the emblem as on the Rosters
+  cards. Five lane toggles by the sort button (all on by default): a player
+  whose main role is on stays bright, one whose secondary only is on is half
+  dimmed, one with neither is dark. Fill counts as every lane. The pool is
+  reordered in that order (each group keeps the chosen sort), instantly: a
+  gliding animation was tried and the user found it clunky. (At first only
+  "neither" dimmed, and the user saw nothing happen when one lane was off.) Team Alan is
+  bright yellow (`#ffe600`) so it doesn't read as Team Eliot's green.
+- Pool cards end with two buttons: an OP.GG link (person icon, glows in the
+  rank's colour on hover) and "Bet", which nominates at the opening bid. Bet
+  must be held for 1 second (first 3 s; the user found it too long) and fills
+  left to right; the old click-the-card-to-nominate is gone. The fill is drawn
+  from script and the bet fires from a timer, so it works with reduced motion.
+  The host alone (no team) sees no Bet button.
+- Layout (user's request, so captains can bid while looking through teams
+  and the pool): from 1100px wide the auction block and the host bar sit in a
+  sticky 400px sidebar on the right (`.draft__side`). Its header holds the
+  Captain/Host pills and a red Leave button on the right, over a divider that
+  lines up with "The Draft" (both headers 68px tall). A heading "The Auction"
+  was tried and removed at the user's request. Below 1100px the order is The
+  Draft, the status strip, the auction, then teams and pool. The page is
+  wider than others (1640px). Teams and pool size
+  by the main column with container queries (`draft-main`): teams 3/2/1
+  across, pool one card per row unless the column is 1080px or wider.
+- Fixed sidebar (2026-12-19, user's request that it not be "reactive"): the
+  auction block always has the same parts in the same places, greyed out
+  when they don't apply: the player card (a dashed blank card of the same
+  size when nobody is on the block), price and leader ("$–", "No bids yet"),
+  clock ("–" when idle, frozen while paused), opening bid, bid buttons, a
+  one-line note (why you can't bid, or a hint), money left, Up next. The host
+  bar is a fixed 3 x 2 grid (Start/Pause/Resume, Call off, Undo sale,
+  Restore, Export, Reset); the user likes it as it is. Only the body is
+  pinned; the header scrolls away. It measured 770px tall in every state, which fits a 900px
+  window.
+- Status strip (`DraftStatus`) between "The Draft" and "Teams": whose turn it
+  is, pause reasons and the last sale, with no small label above the title. It has a 150px minimum height so the
+  teams don't move as the message changes.
+- Leave asks first, in a `<dialog>` ("Stay" or "Leave the draft"). Leaving
+  sends `leave`, and the server pauses a running draft ("Team X left the
+  draft. The host can resume once they are back."; for the host, "The host
+  left the draft. It picks up again when they are back."), keeps any auction
+  and freezes its clock. A dropped connection or refresh does not pause.
+- Team rows: lane, rank emblem, Riot ID with its #tag, captain crown, price,
+  and a small OP.GG button. No real names. A faint rank glow per row.
 - In the nav right of Standings (added 2026-12-18). Results come out as a JSON
   download from the host bar; copying them into `teams.json` is still by hand.
 - Tested with `cargo test` (rules, plus 100 random drafts that must all

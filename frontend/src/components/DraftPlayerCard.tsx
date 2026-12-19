@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 
 import { DRAFT_ROLE_LABELS, RANK_COLORS, rankTier, type DraftPlayer, type DraftRole } from '../types'
+import { opggUrl } from '../players'
 import { RoleIcon } from './RoleIcon'
 
 /**
@@ -52,12 +53,6 @@ export function DraftPlayerCard({ player }: { player: DraftPlayer }) {
       <span className="sr-only">OP.GG profile, opens in a new tab</span>
     </a>
   )
-}
-
-/** Everyone plays on the North American server, where NA1 is the default tag. */
-function opggUrl(riotName: string, tag = 'NA1') {
-  const path = `${encodeURIComponent(riotName)}-${encodeURIComponent(tag)}`
-  return `https://op.gg/lol/summoners/na/${path}`
 }
 
 /** Keeps its place when there is no role, so every card is the same shape. */

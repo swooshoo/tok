@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 
 import { DraftPlayerCard, FillIcon } from '../components/DraftPlayerCard'
-import { CrownMark } from '../components/icons'
+import { CrownMark, User } from '../components/icons'
 import { RoleIcon } from '../components/RoleIcon'
 import {
   BACKUP_KEY,
@@ -14,8 +14,8 @@ import {
   type Seat,
   type Snapshot,
 } from '../draft'
-import { PLAYER_SORTS } from '../players'
-import { DRAFT_ROLE_LABELS, ROLE_ORDER, rankTier, type DraftPlayer, type DraftRole } from '../types'
+import { PLAYER_SORTS, opggUrl } from '../players'
+import { DRAFT_ROLE_LABELS, RANK_COLORS, ROLE_ORDER, rankTier, type DraftPlayer, type DraftRole, type Role } from '../types'
 
 type Send = (message: ClientMessage) => void
 type Players = Map<string, DraftPlayer>
@@ -48,8 +48,6 @@ export function DraftPage() {
       connected={draft.connection === 'open'}
       notice={draft.notice}
       send={draft.send}
-      join={draft.join}
-      refusal={draft.refusal}
       leave={draft.leave}
     />
   )
@@ -120,8 +118,6 @@ function DraftRoom({
   connected,
   notice,
   send,
-  join,
-  refusal,
   leave,
 }: {
   state: DraftState
@@ -130,8 +126,6 @@ function DraftRoom({
   connected: boolean
   notice: Notice | null
   send: Send
-  join: (code: string) => void
-  refusal: string | null
   leave: () => void
 }) {
   const players: Players = useMemo(
@@ -152,72 +146,179 @@ function DraftRoom({
 
   return (
     <div className="shell draft">
-      <header className="page__head draft__head">
-        <h1 className="page__title">The Draft</h1>
-        <div className="draft__who">
-          {!connected && (
-            <span className="pill pill--live">
-              <span className="pill__dot" />
-              Reconnecting
-            </span>
-          )}
-          {myTeam && (
-            <span className="pill draft__team-pill" style={teamColor(myTeam)}>
-              Captain · {myTeam.name}
-            </span>
-          )}
-          {seat.host && <span className="pill pill--accent">Host</span>}
-          <button type="button" className="btn btn--sm" onClick={leave}>
-            Leave
-          </button>
-        </div>
-      </header>
-
-      <Stage
-        state={state}
-        seat={seat}
-        offset={offset}
-        players={players}
-        send={send}
-        opening={opening}
-        setOpening={setOpening}
-      />
-
-      {seat.host ? (
-        <HostBar state={state} players={players} send={send} />
-      ) : (
-        <HostJoin join={join} refusal={refusal} />
-      )}
-
-      <section className="draft__section">
-        <header className="page__head">
-          <h2 className="page__title">Teams</h2>
+      {/* On a wide screen the auction block (and the host's controls) stay in a
+          sidebar while the teams and pool scroll past, so a captain can bid
+          without scrolling back up. "The Draft" heads the main column; who
+          you are and Leave head the sidebar, over the same divider line. On a
+          narrow screen the auction sits between the two. */}
+      <div className="draft__layout">
+        <header className="page__head draft__head">
+          <h1 className="page__title">The Draft</h1>
         </header>
-        <div className="draft-teams">
-          {state.teams.map((team, index) => (
-            <TeamBoard key={team.id} team={team} index={index} state={state} players={players} mine={seat.team === index} />
-          ))}
+
+        <DraftStatus state={state} seat={seat} players={players} />
+
+        <aside className="draft__side" aria-label="The auction">
+          <header className="page__head draft__side-head">
+            <div className="draft__who">
+              {!connected && (
+                <span className="pill pill--live">
+                  <span className="pill__dot" />
+                  Reconnecting
+                </span>
+              )}
+              {myTeam && (
+                <span className="pill draft__team-pill" style={teamColor(myTeam)}>
+                  Captain · {myTeam.name}
+                </span>
+              )}
+              {seat.host && <span className="pill pill--accent">Host</span>}
+              <LeaveButton host={seat.host} onLeave={leave} />
+            </div>
+          </header>
+          {/* Pinned under the nav as the page scrolls; the heading is not. */}
+          <div className="draft__side-body">
+            <Stage
+              state={state}
+              seat={seat}
+              offset={offset}
+              players={players}
+              send={send}
+              opening={opening}
+              setOpening={setOpening}
+            />
+            {seat.host && <HostBar state={state} players={players} send={send} />}
+          </div>
+        </aside>
+
+        <div className="draft__main">
+          <section className="draft__section">
+            <header className="page__head">
+              <h2 className="page__title">Teams</h2>
+            </header>
+            <div className="draft-teams">
+              {state.teams.map((team, index) => (
+                <TeamBoard key={team.id} team={team} index={index} state={state} players={players} mine={seat.team === index} />
+              ))}
+            </div>
+          </section>
+
+          <Pool
+            state={state}
+            players={players}
+            myTeam={myTeam}
+            canNominate={myTurn && connected}
+            onNominate={(player) => send({ type: 'nominate', player, amount: opening })}
+            opening={opening}
+          />
+
+          <SoldList state={state} players={players} />
         </div>
-      </section>
-
-      <Pool
-        state={state}
-        players={players}
-        myTeam={myTeam}
-        canNominate={myTurn && connected}
-        onNominate={(player) => send({ type: 'nominate', player, amount: opening })}
-        opening={opening}
-      />
-
-      <SoldList state={state} players={players} />
+      </div>
 
       {notice && <Toast key={notice.id} message={notice.message} />}
     </div>
   )
 }
 
-// --- the auction block ----------------------------------------------------------
+// --- the draft's status (main column) -------------------------------------------
 
+/** Whose turn it is, why the draft is paused, and the last sale. */
+function DraftStatus({ state, seat, players }: { state: DraftState; seat: Seat; players: Players }) {
+  const { status, auction, nominator, teams } = state
+  const nominatingTeam = nominator === null ? null : teams[nominator]
+  const lot = auction ? players.get(auction.player) : undefined
+
+  let title: string
+  let detail: string | null = null
+  if (status === 'waiting') {
+    title = 'Waiting for the host to start'
+    detail = `${teams[0].name} puts the first player up. Each captain has ${state.nominateSeconds} seconds to put a player up and each bid restarts a ${state.bidSeconds}-second clock.`
+  } else if (status === 'done') {
+    title = 'The draft is done'
+    detail = 'Every team has all five lanes filled.'
+  } else if (status === 'paused') {
+    title = 'Paused'
+    detail = state.reason
+  } else if (status === 'nominating' && nominatingTeam) {
+    title = seat.team === nominator ? 'Your turn: put a player up' : `${nominatingTeam.name} is putting a player up`
+    detail =
+      seat.team === nominator
+        ? 'Hold Bet on a player in the pool. You open the bidding.'
+        : `They have ${state.nominateSeconds} seconds to choose.`
+  } else {
+    title = lot ? `Bidding on ${riotName(lot)}` : 'Bidding'
+    detail = `Each bid restarts the ${state.bidSeconds}-second clock.`
+  }
+
+  return (
+    <section className="draft-status card" aria-live="polite">
+      <div className="draft-status__text">
+        <h2 className="draft-status__title">{title}</h2>
+        {detail && <p className="draft-status__detail">{detail}</p>}
+      </div>
+      {status !== 'waiting' && <LastSale state={state} players={players} />}
+    </section>
+  )
+}
+
+function LastSale({ state, players }: { state: DraftState; players: Players }) {
+  const sale = state.sales.at(-1)
+  const player = sale && players.get(sale.player)
+  if (!sale || !player) return null
+  const team = state.teams[sale.team]
+  return (
+    <div className="draft-status__sold">
+      <p className="eyebrow">Last sold</p>
+      <p className="draft-status__sold-name">{riotName(player)}</p>
+      <p className="draft-status__sold-to" style={teamColor(team)}>
+        to {team.name} for <strong>${sale.amount}</strong>
+      </p>
+    </div>
+  )
+}
+
+/**
+ * Leave, in red, behind a confirmation: leaving pauses the draft for
+ * everyone, and getting back in takes the passcode again.
+ */
+function LeaveButton({ host, onLeave }: { host: boolean; onLeave: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  return (
+    <>
+      <button type="button" className="btn btn--sm draft__leave" onClick={() => dialog.current?.showModal()}>
+        Leave
+      </button>
+      <dialog ref={dialog} className="confirm" aria-labelledby="leave-title" aria-describedby="leave-detail">
+        <h2 className="confirm__title" id="leave-title">
+          Leave the draft?
+        </h2>
+        <p className="confirm__detail" id="leave-detail">
+          {host
+            ? 'The draft pauses until you come back, since only the host can resume it. You will need your passcode to get back in.'
+            : 'The draft pauses for everyone until the host resumes it. You will need your passcode to get back in.'}
+        </p>
+        <form method="dialog" className="confirm__actions">
+          <button type="submit" className="btn" autoFocus>
+            Stay
+          </button>
+          <button type="button" className="btn draft__leave" onClick={onLeave}>
+            Leave the draft
+          </button>
+        </form>
+      </dialog>
+    </>
+  )
+}
+
+// --- the auction block (sidebar) ------------------------------------------------
+
+/**
+ * The same parts in the same places all the way through, so nothing jumps:
+ * the player on the block (or a blank card the same size), the price, the
+ * clock, then the opening bid and bid buttons, which are greyed out when they
+ * do not apply.
+ */
 function Stage({
   state,
   seat,
@@ -237,119 +338,125 @@ function Stage({
 }) {
   const { status, auction, nominator, teams } = state
   const lot = auction ? players.get(auction.player) : undefined
-  const lastSale = state.sales.at(-1)
-  const nominatingTeam = nominator === null ? null : teams[nominator]
   const myTeam = seat.team === null ? null : teams[seat.team]
-
-  let title: string
-  let detail: string | null = null
-  if (status === 'waiting') {
-    title = 'Waiting for the host to start'
-    detail = `${teams[0].name} puts the first player up. Each captain has ${state.nominateSeconds} seconds to put a player up and each bid restarts a ${state.bidSeconds}-second clock.`
-  } else if (status === 'done') {
-    title = 'The draft is done'
-    detail = 'Every team has all five lanes filled.'
-  } else if (status === 'paused') {
-    title = 'Paused'
-    detail = state.reason
-  } else if (status === 'nominating' && nominatingTeam) {
-    title = seat.team === nominator ? 'Your turn: put a player up' : `${nominatingTeam.name} is putting a player up`
-    if (seat.team === nominator) detail = 'Choose someone from the pool below. You open the bidding.'
-  } else {
-    title = 'Bidding'
-  }
+  const myTurn = status === 'nominating' && seat.team !== null && seat.team === nominator
+  const running = status === 'nominating' || status === 'bidding'
+  const clockTotal = auction ? state.bidSeconds : state.nominateSeconds
 
   return (
-    <section className="stage card" aria-live="polite">
-      <div className="stage__lot">
-        {lot ? (
-          <DraftPlayerCard player={lot} />
-        ) : lastSale && status !== 'waiting' ? (
-          <LastSale state={state} players={players} />
-        ) : (
-          <div className="stage__empty">
-            <CrownMark size={46} />
-          </div>
-        )}
-      </div>
+    <section className="stage card">
+      <div className="stage__lot">{lot ? <DraftPlayerCard player={lot} /> : <EmptyLot />}</div>
 
       <div className="stage__panel">
-        <p className="eyebrow">
-          {status === 'bidding' || (status === 'paused' && auction) ? 'On the block' : 'The draft'}
-        </p>
-        <h2 className="stage__title">{title}</h2>
-        {detail && <p className="stage__detail">{detail}</p>}
+        <div className="stage__bid">
+          {auction ? (
+            <>
+              <span key={auction.amount} className="stage__amount">
+                ${auction.amount}
+              </span>
+              <span className="stage__leader" style={teamColor(teams[auction.leader])}>
+                {teams[auction.leader].name}
+                {seat.team === auction.leader && ' (you)'}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="stage__amount is-empty">$–</span>
+              <span className="stage__leader stage__leader--none">No bids yet</span>
+            </>
+          )}
+        </div>
 
-        {auction && (
-          <div className="stage__bid">
-            <span key={auction.amount} className="stage__amount">
-              ${auction.amount}
-            </span>
-            <span className="stage__leader" style={teamColor(teams[auction.leader])}>
-              {teams[auction.leader].name}
-              {seat.team === auction.leader && ' (you)'}
-            </span>
-          </div>
+        <Clock
+          deadline={running ? state.deadline : null}
+          frozen={status === 'paused' ? state.remaining : null}
+          total={clockTotal}
+          offset={offset}
+        />
+
+        {myTeam && seat.team !== null && (
+          <>
+            <div className={`stage__opening${myTurn ? '' : ' is-off'}`}>
+              <label htmlFor="opening-bid">Opening bid</label>
+              <Stepper
+                id="opening-bid"
+                value={opening}
+                min={1}
+                max={Math.max(1, myTeam.maxBid)}
+                onChange={setOpening}
+                disabled={!myTurn}
+              />
+              <span className="muted">{myTurn ? `max $${myTeam.maxBid}` : 'on your turn'}</span>
+            </div>
+            <BidControls team={myTeam} index={seat.team} state={state} send={send} />
+          </>
         )}
 
-        {status === 'nominating' && (
-          <Clock deadline={state.deadline} total={state.nominateSeconds} offset={offset} />
-        )}
-        {status === 'bidding' && <Clock deadline={state.deadline} total={state.bidSeconds} offset={offset} />}
-        {status === 'paused' && state.remaining !== null && (
-          <p className="stage__frozen">{Math.ceil(state.remaining / 1000)} seconds left when it resumes</p>
-        )}
-
-        {status === 'bidding' && auction && myTeam && seat.team !== null && (
-          <BidControls team={myTeam} index={seat.team} state={state} send={send} />
-        )}
-
-        {status === 'nominating' && seat.team === nominator && myTeam && (
-          <div className="stage__opening">
-            <label htmlFor="opening-bid">Opening bid</label>
-            <Stepper id="opening-bid" value={opening} min={1} max={myTeam.maxBid} onChange={setOpening} />
-            <span className="muted">max ${myTeam.maxBid}</span>
-          </div>
-        )}
-
-        {state.upcoming.length > 0 && status !== 'done' && (
-          <p className="stage__next">
-            <span className="stage__next-label">Up next</span>
-            {state.upcoming.map((team, index) => (
+        <p className="stage__next">
+          <span className="stage__next-label">Up next</span>
+          {state.upcoming.length === 0 ? (
+            <span>–</span>
+          ) : (
+            state.upcoming.map((team, index) => (
               <span key={index} className="stage__next-team" style={teamColor(teams[team])}>
                 {teams[team].name}
               </span>
-            ))}
-          </p>
-        )}
+            ))
+          )}
+        </p>
       </div>
     </section>
   )
 }
 
-function LastSale({ state, players }: { state: DraftState; players: Players }) {
-  const sale = state.sales.at(-1)
-  const player = sale && players.get(sale.player)
-  if (!sale || !player) return null
-  const team = state.teams[sale.team]
+/** Holds the place of the player card while nobody is on the block. */
+function EmptyLot() {
   return (
-    <div className="stage__sold">
-      <p className="eyebrow">Last sold</p>
-      <p className="stage__sold-name">{riotName(player)}</p>
-      <p className="stage__sold-to" style={teamColor(team)}>
-        to {team.name} for <strong>${sale.amount}</strong>
-      </p>
+    <div className="team draft-player draft-player--empty" style={{ '--team-color': 'transparent' } as CSSProperties}>
+      <header className="team__head draft-player__head">
+        <div className="team__id">
+          <h3 className="draft-player__name">No one on the block</h3>
+          <p className="draft-player__real-name">The next player put up shows here</p>
+        </div>
+        <CrownMark size={40} className="draft-player__empty-mark" />
+      </header>
+      <ul className="roster draft-player__roles" aria-hidden>
+        {['Main', 'Secondary'].map((label) => (
+          <li key={label}>
+            <span className="roster__player">
+              <span className="roster__name">–</span>
+              <span className="roster__summoner">{label}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }
 
-/** Seconds left, with a bar that drains and turns red near the end. */
-function Clock({ deadline, total, offset }: { deadline: number | null; total: number; offset: number }) {
-  const ms = useCountdown(deadline, offset)
-  const fraction = Math.min(1, ms / (total * 1000))
+/**
+ * Seconds left, with a bar that drains and turns red near the end. Frozen
+ * while paused, and a dash when no clock is running.
+ */
+function Clock({
+  deadline,
+  frozen,
+  total,
+  offset,
+}: {
+  deadline: number | null
+  frozen: number | null
+  total: number
+  offset: number
+}) {
+  const left = useCountdown(deadline, offset)
+  const idle = deadline === null && frozen === null
+  const ms = deadline !== null ? left : (frozen ?? 0)
+  const fraction = idle ? 0 : Math.min(1, ms / (total * 1000))
+  const classes = ['clock', idle && 'clock--idle', deadline !== null && ms <= 3000 && 'clock--late']
   return (
-    <div className={`clock${ms <= 3000 ? ' clock--late' : ''}`}>
-      <span className="clock__seconds">{Math.ceil(ms / 1000)}</span>
+    <div className={classes.filter(Boolean).join(' ')}>
+      <span className="clock__seconds">{idle ? '–' : Math.ceil(ms / 1000)}</span>
       <span className="clock__bar">
         <span className="clock__fill" style={{ transform: `scaleX(${fraction})` }} />
       </span>
@@ -358,14 +465,15 @@ function Clock({ deadline, total, offset }: { deadline: number | null; total: nu
 }
 
 function BidControls({ team, index, state, send }: { team: DraftTeam; index: number; state: DraftState; send: Send }) {
-  const auction = state.auction!
-  const lowest = auction.amount + 1
+  const auction = state.status === 'bidding' ? state.auction : null
+  const lowest = auction ? auction.amount + 1 : 1
   const [typed, setCustom] = useState(lowest)
   // Stays above the current bid as others raise it.
   const custom = Math.max(typed, lowest)
 
   let blocked: string | null = null
-  if (auction.leader === index) blocked = 'You have the top bid.'
+  if (!auction) blocked = state.status === 'paused' && state.auction ? 'Paused until the host resumes.' : 'Bidding opens when a player is put up.'
+  else if (auction.leader === index) blocked = 'You have the top bid.'
   else if (team.needed === 0) blocked = 'Your team is full.'
   else if (!team.eligible.includes(auction.player)) blocked = 'None of your open lanes fit this player.'
   else if (team.maxBid < lowest) blocked = `Your max bid is $${team.maxBid}.`
@@ -374,40 +482,42 @@ function BidControls({ team, index, state, send }: { team: DraftTeam; index: num
 
   return (
     <div className="bid">
-      {blocked ? (
-        <p className="bid__blocked">{blocked}</p>
-      ) : (
-        <>
-          <div className="bid__quick">
-            {[1, 5, 10].map((step) => {
-              const amount = auction.amount + step
-              return (
-                <button
-                  key={step}
-                  type="button"
-                  className="btn btn--accent bid__btn"
-                  disabled={amount > team.maxBid}
-                  onClick={() => bid(amount)}
-                >
-                  ${amount}
-                </button>
-              )
-            })}
-          </div>
-          <form
-            className="bid__custom"
-            onSubmit={(event) => {
-              event.preventDefault()
-              bid(custom)
-            }}
-          >
-            <Stepper id="custom-bid" value={custom} min={lowest} max={team.maxBid} onChange={setCustom} />
-            <button type="submit" className="btn">
-              Bid ${custom}
+      <div className="bid__quick">
+        {[1, 5, 10].map((step) => {
+          const amount = auction ? auction.amount + step : null
+          return (
+            <button
+              key={step}
+              type="button"
+              className="btn btn--accent bid__btn"
+              disabled={blocked !== null || amount === null || amount > team.maxBid}
+              onClick={() => amount !== null && bid(amount)}
+            >
+              {amount === null ? `+$${step}` : `$${amount}`}
             </button>
-          </form>
-        </>
-      )}
+          )
+        })}
+      </div>
+      <form
+        className="bid__custom"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (blocked === null) bid(custom)
+        }}
+      >
+        <Stepper
+          id="custom-bid"
+          value={custom}
+          min={lowest}
+          max={Math.max(lowest, team.maxBid)}
+          onChange={setCustom}
+          disabled={blocked !== null}
+        />
+        <button type="submit" className="btn" disabled={blocked !== null}>
+          Bid ${custom}
+        </button>
+      </form>
+      <p className={`bid__note${blocked ? '' : ' is-ready'}`}>{blocked ?? 'Pick a price to raise the bid.'}</p>
       <p className="bid__max">
         ${team.money} left · max bid ${team.maxBid}
       </p>
@@ -421,17 +531,24 @@ function Stepper({
   min,
   max,
   onChange,
+  disabled = false,
 }: {
   id: string
   value: number
   min: number
   max: number
   onChange: (value: number) => void
+  disabled?: boolean
 }) {
   const clamp = (amount: number) => Math.max(min, Math.min(max, Math.round(amount) || min))
   return (
-    <span className="stepper">
-      <button type="button" aria-label="Less" onClick={() => onChange(clamp(value - 1))} disabled={value <= min}>
+    <span className={`stepper${disabled ? ' is-off' : ''}`}>
+      <button
+        type="button"
+        aria-label="Less"
+        onClick={() => onChange(clamp(value - 1))}
+        disabled={disabled || value <= min}
+      >
         −
       </button>
       <input
@@ -441,9 +558,15 @@ function Stepper({
         min={min}
         max={max}
         value={value}
+        disabled={disabled}
         onChange={(event) => onChange(clamp(Number(event.target.value)))}
       />
-      <button type="button" aria-label="More" onClick={() => onChange(clamp(value + 1))} disabled={value >= max}>
+      <button
+        type="button"
+        aria-label="More"
+        onClick={() => onChange(clamp(value + 1))}
+        disabled={disabled || value >= max}
+      >
         +
       </button>
     </span>
@@ -457,65 +580,76 @@ function HostBar({ state, players, send }: { state: DraftState; players: Players
   const { status } = state
   const backup = readBackup()
   const canRestore = backup !== null && backup.sales.length > state.snapshot.sales.length
+  const running = status === 'nominating' || status === 'bidding'
 
+  // One button that starts, pauses or resumes, so the grid never changes.
+  const flow =
+    status === 'waiting'
+      ? { label: 'Start', title: 'Start the draft', action: () => host('start'), accent: true }
+      : running
+        ? { label: 'Pause', title: 'Pause the clock', action: () => host('pause'), accent: false }
+        : { label: 'Resume', title: 'Resume the draft', action: () => host('resume'), accent: true }
+
+  // Every control is always here, greyed out when it does not apply, so the
+  // sidebar keeps the same shape.
   return (
     <div className="admin-bar draft-host">
       <span className="draft-host__label">Host</span>
-      {status === 'waiting' && (
-        <button type="button" className="btn btn--accent btn--sm" onClick={() => host('start')}>
-          Start the draft
+      <div className="draft-host__grid">
+        <button
+          type="button"
+          className={`btn btn--sm${flow.accent && status !== 'done' ? ' btn--accent' : ''}`}
+          title={flow.title}
+          disabled={status === 'done'}
+          onClick={flow.action}
+        >
+          {flow.label}
         </button>
-      )}
-      {(status === 'nominating' || status === 'bidding') && (
-        <button type="button" className="btn btn--sm" onClick={() => host('pause')}>
-          Pause
-        </button>
-      )}
-      {status === 'paused' && (
-        <button type="button" className="btn btn--accent btn--sm" onClick={() => host('resume')}>
-          Resume
-        </button>
-      )}
-      {state.auction && (
         <button
           type="button"
           className="btn btn--sm"
+          title="Call off this auction: the same captain puts a player up again"
+          disabled={!state.auction}
           onClick={() => confirm('Call off this auction? The same captain puts a player up again.') && host('cancel')}
         >
-          Call off auction
+          Call off
         </button>
-      )}
-      {state.sales.length > 0 && (
         <button
           type="button"
           className="btn btn--sm"
+          title="Undo the last sale: the player goes back in the pool"
+          disabled={state.sales.length === 0}
           onClick={() => confirm('Undo the last sale? The player goes back in the pool.') && host('undo')}
         >
-          Undo last sale
+          Undo sale
         </button>
-      )}
-      {canRestore && (
         <button
           type="button"
           className="btn btn--sm"
+          title={canRestore ? `Restore this browser's backup (${backup.sales.length} sold)` : 'Nothing newer to restore'}
+          disabled={!canRestore}
           onClick={() =>
+            canRestore &&
             confirm(`Restore this browser's backup (${backup.sales.length} sold)? It replaces the draft on the server.`) &&
             send({ type: 'restore', snapshot: backup })
           }
         >
-          Restore backup
+          Restore
         </button>
-      )}
-      <span className="draft-host__spacer" />
-      {state.sales.length > 0 && (
-        <button type="button" className="btn btn--sm" onClick={() => downloadResults(state, players)}>
-          Download results
+        <button
+          type="button"
+          className="btn btn--sm"
+          title="Download the results as JSON"
+          disabled={state.sales.length === 0}
+          onClick={() => downloadResults(state, players)}
+        >
+          Export
         </button>
-      )}
-      {status !== 'waiting' && (
         <button
           type="button"
           className="btn btn--sm btn--danger"
+          title="Reset the whole draft"
+          disabled={status === 'waiting'}
           onClick={() => {
             if (!confirm('Reset the whole draft? Every sale is wiped.')) return
             localStorage.removeItem(BACKUP_KEY)
@@ -524,45 +658,8 @@ function HostBar({ state, players, send }: { state: DraftState; players: Players
         >
           Reset
         </button>
-      )}
+      </div>
     </div>
-  )
-}
-
-/** A captain who is also the host adds the host code here. */
-function HostJoin({ join, refusal }: { join: (code: string) => void; refusal: string | null }) {
-  const [open, setOpen] = useState(false)
-  const [code, setCode] = useState('')
-  if (!open) {
-    return (
-      <p className="draft-host-join">
-        <button type="button" className="draft-host-join__link" onClick={() => setOpen(true)}>
-          Hosting? Add the host code
-        </button>
-      </p>
-    )
-  }
-  return (
-    <form
-      className="draft-host-join"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (code.trim()) join(code.trim())
-      }}
-    >
-      <input
-        type="password"
-        aria-label="Host code"
-        placeholder="Host code"
-        autoComplete="off"
-        value={code}
-        onChange={(event) => setCode(event.target.value)}
-      />
-      <button type="submit" className="btn btn--sm">
-        Add
-      </button>
-      {refusal && <span className="draft-host-join__error">{refusal}</span>}
-    </form>
   )
 }
 
@@ -640,12 +737,42 @@ function TeamBoard({
         {ROLE_ORDER.map((lane, slot) => {
           const id = team.lineup[slot]
           const player = id ? players.get(id) : undefined
+          if (!player) {
+            return (
+              <li key={lane} className="is-open">
+                <RoleIcon role={lane} size={20} />
+                <span className="roster__player">
+                  <span className="roster__name">Open</span>
+                </span>
+              </li>
+            )
+          }
+          // Lane, rank emblem, Riot ID, then the price and an OP.GG link. The
+          // rank's colour glows faintly from its emblem across the row.
+          const tier = rankTier(player.peakRank)
+          const [name, tag] = player.summonerName.split('#')
+          const glow = { '--rank-color': tier ? RANK_COLORS[tier] : 'transparent' } as CSSProperties
           return (
-            <li key={lane} className={player ? undefined : 'is-open'}>
+            <li key={lane} className="draft-team__filled" style={glow}>
               <RoleIcon role={lane} size={20} />
+              {tier ? (
+                <img
+                  className="draft-team__rank"
+                  src={`/icons/ranks/${tier}.png`}
+                  alt={player.peakRank}
+                  title={player.peakRank}
+                  width={28}
+                  height={28}
+                />
+              ) : (
+                <span className="draft-team__rank" />
+              )}
               <span className="roster__player">
                 <span className="roster__name">
-                  {player ? riotName(player) : 'Open'}
+                  <span className="draft-team__riot-id">
+                    {name}
+                    {tag && <span className="draft-team__tag">#{tag}</span>}
+                  </span>
                   {id === team.captain && (
                     <>
                       <CrownMark size={11} className="crown-tag" />
@@ -653,9 +780,18 @@ function TeamBoard({
                     </>
                   )}
                 </span>
-                {player && <span className="roster__summoner">{player.name}</span>}
               </span>
-              {id && price.has(id) && <span className="draft-team__price">${price.get(id)}</span>}
+              {price.has(player.id) && <span className="draft-team__price">${price.get(player.id)}</span>}
+              <a
+                className="opgg-btn opgg-btn--sm"
+                href={opggUrl(name, tag)}
+                target="_blank"
+                rel="noreferrer"
+                title="OP.GG profile"
+              >
+                <User size={16} />
+                <span className="sr-only">{name}'s OP.GG profile, opens in a new tab</span>
+              </a>
             </li>
           )
         })}
@@ -684,7 +820,22 @@ function Pool({
   const [sortIndex, setSortIndex] = useState(2)
   const sort = PLAYER_SORTS[sortIndex]
   const taken = new Set(state.teams.flatMap((team) => team.roster))
-  const pool = [...players.values()].filter((player) => !taken.has(player.id)).toSorted(sort.compare)
+  // Lanes switched on in the filter. Players who fit them are lit and move to
+  // the top (mains, then secondaries, then the rest, each group in the chosen
+  // sort); the others are dimmed rather than hidden.
+  const [lanes, setLanes] = useState<ReadonlySet<Role>>(() => new Set(ROLE_ORDER))
+  const toggleLane = (lane: Role) =>
+    setLanes((current) => {
+      const next = new Set(current)
+      if (next.has(lane)) next.delete(lane)
+      else next.add(lane)
+      return next
+    })
+  const pool = [...players.values()]
+    .filter((player) => !taken.has(player.id))
+    .toSorted(sort.compare)
+    .map((player) => ({ player, match: laneMatch(player, lanes) }))
+    .toSorted((a, b) => MATCH_ORDER[a.match] - MATCH_ORDER[b.match])
 
   return (
     <section className="draft__section">
@@ -692,16 +843,31 @@ function Pool({
         <h2 className="page__title">
           Pool <span className="draft__count">{pool.length} left</span>
         </h2>
-        <button type="button" className="btn sort-btn" onClick={() => setSortIndex((sortIndex + 1) % PLAYER_SORTS.length)}>
-          <span className="sr-only">Sort by: </span>
-          {sort.label}
-        </button>
+        <div className="pool__tools">
+          <div className="lane-filter" role="group" aria-label="Show players for these lanes">
+            {ROLE_ORDER.map((lane) => (
+              <button
+                key={lane}
+                type="button"
+                className="lane-filter__btn"
+                aria-pressed={lanes.has(lane)}
+                onClick={() => toggleLane(lane)}
+              >
+                <RoleIcon role={lane} size={22} />
+              </button>
+            ))}
+          </div>
+          <button type="button" className="btn sort-btn" onClick={() => setSortIndex((sortIndex + 1) % PLAYER_SORTS.length)}>
+            <span className="sr-only">Sort by: </span>
+            {sort.label}
+          </button>
+        </div>
       </header>
       {pool.length === 0 ? (
         <p className="muted">Everyone has been drafted.</p>
       ) : (
         <div className="pool">
-          {pool.map((player) => {
+          {pool.map(({ player, match }) => {
             const fits = myTeam ? myTeam.eligible.includes(player.id) : true
             const onBlock = state.auction?.player === player.id
             return (
@@ -709,7 +875,9 @@ function Pool({
                 key={player.id}
                 player={player}
                 blocked={!fits}
+                match={match}
                 onBlock={onBlock}
+                canBet={myTeam !== null}
                 onNominate={canNominate && fits ? () => onNominate(player.id) : undefined}
                 opening={opening}
               />
@@ -721,52 +889,179 @@ function Pool({
   )
 }
 
+/** How well a player fits the lanes switched on; Fill counts as every lane. */
+type LaneMatch = 'main' | 'secondary' | 'none'
+
+const MATCH_ORDER: Record<LaneMatch, number> = { main: 0, secondary: 1, none: 2 }
+
+function laneMatch(player: DraftPlayer, lanes: ReadonlySet<Role>): LaneMatch {
+  const on = (role: DraftRole | null) => role !== null && (role === 'fill' ? lanes.size > 0 : lanes.has(role))
+  if (on(player.mainRole)) return 'main'
+  if (on(player.secondaryRole)) return 'secondary'
+  return 'none'
+}
+
 function PoolCard({
   player,
   blocked,
+  match,
   onBlock,
+  canBet,
   onNominate,
   opening,
 }: {
   player: DraftPlayer
   blocked: boolean
+  match: LaneMatch
   onBlock: boolean
+  /** Whether this page drafts for a team; the host alone has no bet button. */
+  canBet: boolean
   onNominate?: () => void
   opening: number
 }) {
   const tier = rankTier(player.peakRank)
-  const classes = ['pool-card', blocked && 'is-blocked', onBlock && 'is-on-block', onNominate && 'is-pickable']
-  const body = (
-    <>
-      {tier ? (
-        <img className="pool-card__rank" src={`/icons/ranks/${tier}.png`} alt="" width={44} height={44} />
-      ) : (
-        <span className="pool-card__rank" />
-      )}
-      <span className="pool-card__who">
-        <span className="pool-card__name">{riotName(player)}</span>
-        <span className="pool-card__real">
-          {player.name}
-          {player.name && ' · '}
-          {player.peakRank}
-        </span>
-      </span>
-      <span className="pool-card__roles">
+  const [name, tag] = player.summonerName.split('#')
+  // The rank's colour glows out from its emblem, as on the Rosters cards.
+  const glow = { '--rank-color': tier ? RANK_COLORS[tier] : 'var(--text-dim)' } as CSSProperties
+  const classes = [
+    'pool-card',
+    blocked && 'is-blocked',
+    match === 'secondary' && 'is-secondary-match',
+    match === 'none' && 'is-filtered-out',
+    onBlock && 'is-on-block',
+    onNominate && 'is-pickable',
+  ]
+  // Why the bet button is off, when it is.
+  const betHint = onBlock
+    ? 'On the block'
+    : blocked
+      ? 'No open lane for you'
+      : 'You can bet when it is your turn to nominate'
+
+  return (
+    <div className={classes.filter(Boolean).join(' ')} style={glow}>
+      {/* Rank emblem, main role, secondary role, left to right. */}
+      <span className="pool-card__badges">
+        {tier ? (
+          <img className="pool-card__rank" src={`/icons/ranks/${tier}.png`} alt={player.peakRank} width={72} height={72} />
+        ) : (
+          <span className="pool-card__rank" />
+        )}
         <RoleChip role={player.mainRole} />
         <RoleChip role={player.secondaryRole} />
       </span>
-      {onNominate && <span className="pool-card__action">Put up for ${opening}</span>}
-      {blocked && <span className="pool-card__note">No open lane for you</span>}
-      {onBlock && <span className="pool-card__note pool-card__note--live">On the block</span>}
-    </>
+      <span className="pool-card__who">
+        <span className="pool-card__name">
+          {name}
+          {tag && <span className="pool-card__tag">#{tag}</span>}
+        </span>
+        {player.name && <span className="pool-card__real">{player.name}</span>}
+        {blocked && <span className="pool-card__note">No open lane for you</span>}
+        {onBlock && <span className="pool-card__note pool-card__note--live">On the block</span>}
+      </span>
+      <span className="pool-card__actions">
+        <a className="opgg-btn" href={opggUrl(name, tag)} target="_blank" rel="noreferrer" title="OP.GG profile">
+          <User size={22} />
+          <span className="sr-only">{name}'s OP.GG profile, opens in a new tab</span>
+        </a>
+        {canBet && (
+          <HoldToBet onConfirm={onNominate} hint={betHint} label={`Bet $${opening} on ${name}: hold for 1 second`} />
+        )}
+      </span>
+    </div>
   )
+}
 
-  return onNominate ? (
-    <button type="button" className={classes.filter(Boolean).join(' ')} onClick={onNominate}>
-      {body}
+const HOLD_MS = 1000
+
+/**
+ * A bet has to be held for one second, so a stray click can never put a
+ * player up. The fill is driven from script rather than a CSS animation, so it
+ * still shows (and still takes a second) when motion is reduced.
+ */
+function HoldToBet({
+  onConfirm,
+  hint,
+  label,
+}: {
+  /** Missing when the bet is not allowed right now. */
+  onConfirm?: () => void
+  hint: string
+  label: string
+}) {
+  const button = useRef<HTMLButtonElement>(null)
+  // The bet fires from a timer; the animation frames only draw the fill.
+  const timer = useRef<number | null>(null)
+  const frame = useRef<number | null>(null)
+  const [holding, setHolding] = useState(false)
+  const allowed = onConfirm !== undefined
+
+  const setFill = (fraction: number) => button.current?.style.setProperty('--hold', String(fraction))
+  const clear = () => {
+    if (timer.current !== null) clearTimeout(timer.current)
+    if (frame.current !== null) cancelAnimationFrame(frame.current)
+    timer.current = null
+    frame.current = null
+    setFill(0)
+  }
+  const stop = () => {
+    clear()
+    setHolding(false)
+  }
+  const start = () => {
+    if (!onConfirm || timer.current !== null) return
+    const began = performance.now()
+    setHolding(true)
+    const draw = () => {
+      setFill(Math.min((performance.now() - began) / HOLD_MS, 1))
+      frame.current = requestAnimationFrame(draw)
+    }
+    frame.current = requestAnimationFrame(draw)
+    timer.current = window.setTimeout(() => {
+      stop()
+      onConfirm()
+    }, HOLD_MS)
+  }
+
+  // Let go if the turn ends mid-hold, and stop everything when the card goes away.
+  useEffect(() => {
+    if (!allowed) clear()
+  }, [allowed])
+  useEffect(() => clear, [])
+
+  return (
+    <button
+      ref={button}
+      type="button"
+      className={`hold-bet${holding && allowed ? ' is-holding' : ''}`}
+      disabled={!allowed}
+      title={allowed ? 'Hold for 1 second to bet' : hint}
+      aria-label={label}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return
+        event.currentTarget.setPointerCapture(event.pointerId)
+        start()
+      }}
+      onPointerUp={stop}
+      onPointerCancel={stop}
+      onLostPointerCapture={stop}
+      onKeyDown={(event) => {
+        if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) {
+          event.preventDefault()
+          start()
+        }
+      }}
+      onKeyUp={(event) => {
+        if (event.key === ' ' || event.key === 'Enter') stop()
+      }}
+      onBlur={stop}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      <span className="hold-bet__fill" aria-hidden />
+      <span className="hold-bet__label" aria-hidden>
+        Bet
+      </span>
     </button>
-  ) : (
-    <div className={classes.filter(Boolean).join(' ')}>{body}</div>
   )
 }
 
@@ -774,7 +1069,7 @@ function RoleChip({ role }: { role: DraftRole | null }) {
   if (!role) return null
   return (
     <span className="role-chip" title={DRAFT_ROLE_LABELS[role]}>
-      {role === 'fill' ? <FillIcon /> : <RoleIcon role={role} size={18} />}
+      {role === 'fill' ? <FillIcon /> : <RoleIcon role={role} size={26} />}
       <span className="sr-only">{DRAFT_ROLE_LABELS[role]}</span>
     </span>
   )

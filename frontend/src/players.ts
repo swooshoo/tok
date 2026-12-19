@@ -124,3 +124,9 @@ function parseCsv(text: string): string[][] {
   endRow()
   return rows
 }
+
+/** Everyone plays on the North American server, where NA1 is the default tag. */
+export function opggUrl(riotName: string, tag = 'NA1') {
+  const path = `${encodeURIComponent(riotName)}-${encodeURIComponent(tag)}`
+  return `https://op.gg/lol/summoners/na/${path}`
+}

@@ -84,6 +84,7 @@ export type ClientMessage =
   | { type: 'bid'; amount: number }
   | { type: 'host'; action: 'start' | 'pause' | 'resume' | 'cancel' | 'undo' | 'reset' }
   | { type: 'restore'; snapshot: Snapshot }
+  | { type: 'leave' }
 
 export type Connection = 'connecting' | 'open' | 'lost'
 
@@ -219,8 +220,10 @@ export function useDraft() {
     ws.send(JSON.stringify({ type: 'join', code }))
   }, [])
 
-  /** Forgets this device's codes and starts over. */
+  /** Pauses the draft if it is running, forgets this device's codes and starts over. */
   const leave = useCallback(() => {
+    // Tells the server first, which pauses a running draft for everyone.
+    if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify({ type: 'leave' }))
     saveCodes([])
     setState(null)
     setSeat({ team: null, host: false })

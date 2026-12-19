@@ -2155,6 +2155,216 @@ button {
   text-align: center;
 }
 
+/* --- layout: the auction block as a sidebar --- */
+
+/* Wider than other pages, to make room for the sidebar. */
+.shell.draft {
+  max-width: 1640px;
+}
+
+.draft__main {
+  container: draft-main / inline-size;
+  min-width: 0;
+}
+
+.draft__main > :first-child {
+  margin-top: 0;
+}
+
+.draft__side {
+  margin-bottom: 44px;
+}
+
+/* "The Draft" and the sidebar's header (who you are, and Leave) are the
+   same height, so their divider lines line up side by side. */
+.draft__head,
+.draft__side-head {
+  align-items: center;
+  min-height: 68px;
+}
+
+.draft__side-head {
+  justify-content: flex-end;
+}
+
+.draft__side-head .draft__who {
+  justify-content: flex-end;
+}
+
+/* Leave is red: it pauses the draft for everyone. */
+.draft__leave {
+  border-color: rgba(239, 93, 80, 0.55);
+  background: rgba(239, 93, 80, 0.14);
+  color: var(--live-text);
+}
+
+.draft__leave:hover:not(:disabled) {
+  border-color: #ef5d50;
+  background: rgba(239, 93, 80, 0.26);
+  color: #ffd0cb;
+}
+
+/* A small confirmation dialog (the native <dialog>, opened as a modal). */
+.confirm {
+  width: min(420px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.confirm::backdrop {
+  background: rgba(5, 5, 10, 0.7);
+  backdrop-filter: blur(3px);
+}
+
+.confirm__title {
+  margin: 0;
+  font-size: 22px;
+}
+
+.confirm__detail {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.confirm__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 22px 0 0;
+}
+
+@media (min-width: 1100px) {
+  /* Two columns, each under its own heading: "The Draft" over the teams and
+     pool, "The Auction" over the sidebar. */
+  .draft__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+    column-gap: 32px;
+  }
+
+  .draft__head {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .draft-status {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  /* The sidebar runs the full height of the page so its body can stay pinned
+     under the sticky nav (66px tall) as the page scrolls. The heading scrolls
+     away, which leaves the whole screen height for the auction and host bar. */
+  .draft__side {
+    grid-column: 2;
+    grid-row: 1 / span 3;
+    align-self: stretch;
+    margin-bottom: 0;
+  }
+
+  .draft__side-body {
+    position: sticky;
+    top: 88px;
+    max-height: calc(100vh - 108px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  .draft__main {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  /* The block stacks: the player on top, the bidding under it. */
+  .draft__side .stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 16px;
+  }
+
+  .draft__side .stage__panel {
+    gap: 12px;
+  }
+
+  .draft__side .stage__lot {
+    min-height: 0;
+  }
+
+  .draft__side .stage__amount {
+    font-size: 46px;
+  }
+
+  .draft__side .draft-host {
+    margin-top: 12px;
+    padding: 12px 16px;
+  }
+}
+
+/* --- the draft's status: between "The Draft" and "Teams" --- */
+
+.draft-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 40px;
+  /* Room for a title and two lines, so the teams below do not move as the
+     message changes. */
+  min-height: 150px;
+  margin-bottom: 44px;
+  padding: 20px 24px;
+}
+
+.draft-status__text {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.draft-status__title {
+  margin: 4px 0 0;
+  font-size: clamp(20px, 2.4vw, 26px);
+}
+
+.draft-status__detail {
+  margin: 6px 0 0;
+  max-width: 70ch;
+  color: var(--text-muted);
+}
+
+.draft-status__sold {
+  flex: 0 1 auto;
+  padding-left: 24px;
+  border-left: 1px solid var(--border);
+}
+
+.draft-status__sold p {
+  margin: 0;
+}
+
+.draft-status__sold-name {
+  margin-top: 4px !important;
+  font-size: 18px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.draft-status__sold-to {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.draft-status__sold-to strong {
+  color: var(--accent-bright);
+}
+
 /* --- the auction block --- */
 
 .stage {
@@ -2170,57 +2380,11 @@ button {
   min-height: 220px;
 }
 
-.stage__empty {
-  display: grid;
-  place-items: center;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-lg);
-  color: var(--accent-deep);
-}
-
-.stage__sold {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 6px;
-  padding: 24px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-2);
-}
-
-.stage__sold-name {
-  margin: 0;
-  font-size: 26px;
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
-.stage__sold-to {
-  margin: 0;
-  color: var(--text-muted);
-}
-
-.stage__sold-to strong {
-  color: var(--accent-bright);
-}
-
 .stage__panel {
   display: flex;
   flex-direction: column;
   gap: 14px;
   min-width: 0;
-}
-
-.stage__title {
-  margin: 0;
-  font-size: clamp(24px, 3vw, 32px);
-}
-
-.stage__detail {
-  margin: 0;
-  max-width: 60ch;
-  color: var(--text-muted);
 }
 
 .stage__bid {
@@ -2259,12 +2423,6 @@ button {
   background: color-mix(in srgb, var(--team-color) 16%, transparent);
   font-size: 17px;
   font-weight: 700;
-}
-
-.stage__frozen {
-  margin: 0;
-  font-size: 14px;
-  color: var(--text-muted);
 }
 
 .stage__opening {
@@ -2311,6 +2469,50 @@ button {
   background: var(--team-color);
 }
 
+/* Nothing on the block yet: the same parts, quieter. */
+.stage__amount.is-empty {
+  background: none;
+  color: var(--text-dim);
+  animation: none;
+}
+
+.stage__leader--none {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.stage__opening.is-off label,
+.stage__opening.is-off .muted {
+  color: var(--text-dim);
+}
+
+.stepper.is-off {
+  opacity: 0.5;
+}
+
+.stepper input:disabled {
+  color: var(--text-dim);
+}
+
+/* The blank card that holds the player's place. */
+.draft-player--empty {
+  border-style: dashed;
+}
+
+.draft-player--empty .draft-player__name,
+.draft-player--empty .roster__name {
+  color: var(--text-dim);
+}
+
+.draft-player__empty-mark {
+  flex-shrink: 0;
+  margin-right: 22px;
+  color: var(--text-dim);
+  opacity: 0.45;
+}
+
 /* --- clock --- */
 
 .clock {
@@ -2342,6 +2544,10 @@ button {
   transition: transform 0.1s linear;
 }
 
+.clock--idle .clock__seconds {
+  color: var(--text-dim);
+}
+
 .clock--late .clock__seconds {
   color: var(--live-text);
 }
@@ -2366,6 +2572,11 @@ button {
   gap: 10px;
 }
 
+.bid__btn:disabled {
+  opacity: 0.3;
+  filter: grayscale(0.6);
+}
+
 .bid__btn {
   min-width: 88px;
   padding: 12px 18px;
@@ -2373,9 +2584,13 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-.bid__blocked {
+/* Always there, so the block keeps its shape: why you cannot bid, or a hint. */
+.bid__note {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
   margin: 0;
-  padding: 10px 13px;
+  padding: 6px 13px;
   border-radius: var(--radius);
   border: 1px solid var(--border-strong);
   background: var(--surface-2);
@@ -2439,6 +2654,8 @@ button {
 }
 
 .draft-host__label {
+  align-self: flex-start;
+  padding-top: 8px;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -2446,40 +2663,18 @@ button {
   color: var(--accent);
 }
 
-.draft-host__spacer {
+/* Six controls in a fixed 3 x 2 grid beside the label. */
+.draft-host__grid {
   flex: 1;
-}
-
-.draft-host-join {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  margin: 12px 0 0;
-  font-size: 13px;
 }
 
-.draft-host-join__link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text-dim);
-  font-size: 13px;
-  text-decoration: underline;
-}
-
-.draft-host-join input {
-  padding: 6px 10px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border-strong);
-  background: var(--bg-deep);
-  color: var(--text);
-  font: inherit;
-}
-
-.draft-host-join__error {
-  color: var(--live-text);
+.draft-host__grid .btn {
+  justify-content: center;
+  padding-inline: 8px;
+  white-space: nowrap;
 }
 
 /* --- teams --- */
@@ -2488,6 +2683,19 @@ button {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
+}
+
+/* By the main column's width (a container query), not the screen's. */
+@container draft-main (max-width: 900px) {
+  .draft-teams {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container draft-main (max-width: 560px) {
+  .draft-teams {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .draft-team,
@@ -2572,100 +2780,228 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+/* Every lane row is the same height, filled or open. */
+.draft-team__lanes li {
+  min-height: 50px;
+}
+
+/* A drafted player: a faint glow of their rank's colour from the emblem. */
+.draft-team__filled {
+  background: radial-gradient(
+    circle at 60px 50%,
+    color-mix(in srgb, var(--rank-color) 20%, transparent) 0,
+    color-mix(in srgb, var(--rank-color) 7%, transparent) 90px,
+    transparent 220px
+  );
+}
+
+.draft-team__rank {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin-left: -4px;
+  object-fit: contain;
+}
+
+.draft-team__riot-id {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.draft-team__tag {
+  margin-left: 6px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.opgg-btn.opgg-btn--sm {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
 /* --- pool --- */
 
 .pool {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
+}
+
+/* Two cards across only where both still have room for the name. */
+@container draft-main (min-width: 1080px) {
+  .pool {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Lane filter and sort, side by side on the right of the Pool header. */
+.pool__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.lane-filter {
+  display: flex;
+  gap: 6px;
+}
+
+.lane-filter__btn {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.lane-filter__btn .role-icon {
+  opacity: 0.3;
+  filter: grayscale(1);
+  transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+.lane-filter__btn[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+  background: var(--surface-2);
+  color: var(--accent);
+}
+
+.lane-filter__btn[aria-pressed='true'] .role-icon {
+  opacity: 1;
+  filter: none;
+}
+
+.lane-filter__btn:hover {
+  border-color: var(--accent);
 }
 
 .pool-card {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 12px;
-  padding: 12px 14px;
+  gap: 20px;
+  min-height: 108px;
+  padding: 16px 22px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--border);
-  background: var(--surface);
+  /* The rank's colour spreads from its emblem, which sits 22px + 36px in. */
+  background:
+    radial-gradient(
+      circle at 58px 50%,
+      color-mix(in srgb, var(--rank-color) 58%, transparent) 0,
+      color-mix(in srgb, var(--rank-color) 24%, transparent) 110px,
+      transparent 320px
+    ),
+    var(--surface-2);
   color: var(--text);
   font: inherit;
   text-align: left;
-  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, filter 0.15s ease;
 }
 
+/* Your turn to nominate, and this player fits one of your open lanes. */
 .pool-card.is-pickable {
   border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-}
-
-.pool-card.is-pickable:hover {
-  border-color: var(--accent);
-  background: var(--surface-2);
-  box-shadow: 0 0 22px rgba(217, 180, 90, 0.18);
 }
 
 .pool-card.is-blocked {
   opacity: 0.45;
 }
 
+/* Lane filter: plays a lane that is on only as their secondary role. */
+.pool-card.is-secondary-match {
+  opacity: 0.55;
+}
+
+/* Lane filter: plays none of the lanes that are on. */
+.pool-card.is-filtered-out {
+  opacity: 0.18;
+  filter: grayscale(1);
+}
+
+.pool-card.is-secondary-match:hover,
+.pool-card.is-filtered-out:hover {
+  opacity: 0.8;
+  filter: none;
+}
+
 .pool-card.is-on-block {
   border-color: var(--accent);
   opacity: 1;
+  filter: none;
+}
+
+.pool-card__badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .pool-card__rank {
-  width: 44px;
-  height: 44px;
+  width: 72px;
+  height: 72px;
+  margin-right: 6px;
   object-fit: contain;
 }
 
 .pool-card__who {
   display: flex;
   flex-direction: column;
+  gap: 3px;
   min-width: 0;
 }
 
 .pool-card__name {
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.pool-card__tag {
+  margin-left: 8px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
 .pool-card__real {
-  font-size: 12.5px;
+  font-size: 14px;
   color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.pool-card__roles {
-  display: flex;
-  gap: 4px;
-}
-
 .role-chip {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(8, 8, 14, 0.45);
   color: var(--accent);
 }
 
 .role-chip .draft-player__fill {
-  width: 16px;
-  height: 16px;
+  width: 24px;
+  height: 24px;
 }
 
-.pool-card__action,
 .pool-card__note {
-  grid-column: 2 / -1;
+  margin-top: 4px;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -2675,6 +3011,97 @@ button {
 
 .pool-card__note {
   color: var(--text-dim);
+}
+
+.pool-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* OP.GG link (pool cards and team rows): glows in the rank's colour on hover. */
+.opgg-btn {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(8, 8, 14, 0.45);
+  color: var(--text-muted);
+  transition: color 0.15s ease, border-color 0.15s ease, box-shadow 0.2s ease, background 0.15s ease;
+}
+
+.opgg-btn:hover,
+.opgg-btn:focus-visible {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--rank-color) 80%, white);
+  background: color-mix(in srgb, var(--rank-color) 22%, rgba(8, 8, 14, 0.6));
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--rank-color) 70%, transparent),
+    0 0 32px color-mix(in srgb, var(--rank-color) 35%, transparent);
+}
+
+/* Bet: held for one second, filling from left to right as it loads. */
+.hold-bet {
+  --hold: 0;
+  position: relative;
+  overflow: hidden;
+  height: 46px;
+  min-width: 88px;
+  padding: 0 18px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: rgba(8, 8, 14, 0.55);
+  color: var(--accent);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  /* A long press must not scroll, select text or open a menu on a phone. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+.hold-bet__fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(217, 180, 90, 0.25), rgba(240, 210, 130, 0.6));
+  box-shadow: inset -2px 0 0 var(--accent-bright);
+  transform: scaleX(var(--hold));
+  transform-origin: left center;
+}
+
+.hold-bet__label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.hold-bet:not(:disabled):hover,
+.hold-bet.is-holding {
+  border-color: var(--accent);
+  box-shadow: 0 0 20px rgba(217, 180, 90, 0.3);
+}
+
+.hold-bet.is-holding {
+  color: var(--text);
+}
+
+.hold-bet:disabled {
+  border-color: var(--border);
+  color: var(--text-dim);
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .pool-card__note--live {
@@ -2746,12 +3173,6 @@ button {
   transform: translateX(-50%);
 }
 
-@media (max-width: 960px) {
-  .draft-teams {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 760px) {
   .stage {
     grid-template-columns: minmax(0, 1fr);
@@ -2763,18 +3184,71 @@ button {
     min-height: 0;
   }
 
-  .stage__empty {
-    min-height: 110px;
-  }
-
   .stage__amount {
     font-size: 44px;
   }
 }
 
 @media (max-width: 640px) {
-  .draft-teams {
-    grid-template-columns: minmax(0, 1fr);
+  /* On a phone the two buttons get their own row under the player. */
+  .pool-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px 14px;
+    padding: 14px 16px;
+    background:
+      radial-gradient(
+        circle at 44px 40px,
+        color-mix(in srgb, var(--rank-color) 58%, transparent) 0,
+        color-mix(in srgb, var(--rank-color) 24%, transparent) 90px,
+        transparent 260px
+      ),
+      var(--surface-2);
+  }
+
+  .pool-card__badges {
+    gap: 6px;
+  }
+
+  .pool-card__rank {
+    width: 56px;
+    height: 56px;
+    margin-right: 2px;
+  }
+
+  .role-chip {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+
+  .pool-card__name {
+    font-size: 16px;
+  }
+
+  .pool-card__actions {
+    grid-column: 1 / -1;
+  }
+
+  .hold-bet {
+    flex: 1;
+  }
+
+  /* Small enough that the five lanes and the sort button share one row. */
+  .pool__tools {
+    gap: 8px;
+  }
+
+  .lane-filter {
+    gap: 4px;
+  }
+
+  .lane-filter__btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .pool__tools .sort-btn {
+    min-width: 0;
   }
 }
 
