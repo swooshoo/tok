@@ -256,17 +256,19 @@ Roles are Top, Jungle, Mid, Bot (or ADC), Support or Fill. Put
 **Setup** lives in two places:
 
 - `backend/data/draft.json` (committed, not secret): the captains in
-  first-round order, each team's name, colour and budget, and the two clock
-  lengths in seconds.
+  first-round order, each team's name, colour and budget, the two clock
+  lengths in seconds, and `host`, the captain who runs the draft.
 - `[draft]` in `secrets.toml` (never committed): the host code and one code
-  per captain, keyed by summoner name. See `secrets.example.toml`. Change
-  them, restart the server, and send each captain only their own.
+  per other captain, keyed by summoner name. See `secrets.example.toml`.
+  Change them, restart the server, and send each captain only their own.
 
 **Who sees what.** Nothing about the draft is sent until a passcode gets in, so
-there are no spectators. A captain's code bids for their team; the host code
-adds start, pause, resume, call off, undo last sale, reset and download
-results. A captain who also hosts adds the host code under the stage. The
-page remembers codes on that device, so a refresh rejoins by itself.
+there are no spectators. A captain's code bids for their team. The host code
+gives start, pause, resume, call off, undo last sale, reset and download
+results, and bids for the hosting captain's team (`host` in `draft.json`), so
+the host needs only the one code. A separate captain code for the host's team
+is ignored, with a warning when the server starts. The page remembers codes on
+that device, so a refresh rejoins by itself.
 
 **If the server restarts**, it reloads `draft-state.json` and comes back
 paused. On Render that file is lost when the service sleeps or redeploys,

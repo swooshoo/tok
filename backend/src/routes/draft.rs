@@ -42,6 +42,8 @@ enum Access {
 pub struct DraftHub {
     draft: Mutex<Draft>,
     codes: HashMap<String, Access>,
+    /// The team the host also drafts for, so one passcode does both.
+    host_team: Option<usize>,
     /// Why every code is refused, when the draft has no passcodes set.
     unconfigured: Option<String>,
     /// The latest state as JSON, for every page that has joined.
@@ -79,9 +81,18 @@ impl DraftHub {
                     let team = draft.team_by_captain(captain).ok_or_else(|| {
                         format!("secrets.toml: [draft.captains] has \"{captain}\", who is not a captain in draft.json")
                     })?;
+                    // The host's own passcode drafts for this team; a second
+                    // code for it would only be confusing.
+                    if draft.host_team == Some(team) {
+                        tracing::warn!(captain = %captain, "ignored this captain's draft passcode: they host, so the host passcode is theirs");
+                        continue;
+                    }
                     add(code, Access::Captain(team), captain)?;
                 }
                 for team in 0..draft.teams.len() {
+                    if draft.host_team == Some(team) {
+                        continue;
+                    }
                     let id = draft.team_id(team);
                     if !secrets.captains.keys().any(|captain| captain.trim().eq_ignore_ascii_case(id)) {
                         tracing::warn!(captain = %id, "no draft passcode for this captain: they cannot join");
@@ -104,7 +115,8 @@ impl DraftHub {
         }
 
         let (state, _) = watch::channel(Arc::from(draft.view().to_string()));
-        let hub = Arc::new(Self { draft: Mutex::new(draft), codes, unconfigured, state, save_to });
+        let host_team = draft.host_team;
+        let hub = Arc::new(Self { draft: Mutex::new(draft), codes, host_team, unconfigured, state, save_to });
 
         let clock = Arc::clone(&hub);
         tokio::spawn(async move {
@@ -144,7 +156,12 @@ impl DraftHub {
                 return Some(refused("That passcode is not right."));
             };
             match access {
-                Access::Host => who.host = true,
+                Access::Host => {
+                    who.host = true;
+                    if self.host_team.is_some() {
+                        who.team = self.host_team;
+                    }
+                }
                 Access::Captain(team) => who.team = Some(team),
             }
             return Some(json!({ "type": "joined", "team": who.team, "host": who.host }).to_string());
@@ -156,10 +173,28 @@ impl DraftHub {
 
         let now = now_ms();
         let mut draft = self.draft.lock().expect("draft lock");
+
+        // Someone pressing Leave pauses a running draft, so nobody is bid
+        // against or timed out while they are away. A dropped connection (a
+        // refresh, a phone going to sleep) does not.
+        if let ClientMessage::Leave = message {
+            let reason = match who.team {
+                Some(team) if !who.host => {
+                    format!("{} left the draft. The host can resume once they are back.", draft.teams[team].name)
+                }
+                _ => "The host left the draft. It picks up again when they are back.".to_string(),
+            };
+            if draft.pause_because(now, reason).is_ok() {
+                self.publish(&draft);
+            }
+            *who = Seat::default();
+            return None;
+        }
+
         let captain = || who.team.ok_or("Only captains can do that.".to_string());
         let host = || if who.host { Ok(()) } else { Err("Only the host can do that.".to_string()) };
         let outcome = match message {
-            ClientMessage::Join { .. } => unreachable!("handled above"),
+            ClientMessage::Join { .. } | ClientMessage::Leave => unreachable!("handled above"),
             ClientMessage::Nominate { player, amount } => {
                 captain().and_then(|team| draft.nominate(team, &player, amount, now))
             }
@@ -220,6 +255,8 @@ enum ClientMessage {
     Host {
         action: HostAction,
     },
+    /// The page is leaving on purpose (the Leave button), not just dropping.
+    Leave,
     Restore {
         snapshot: Snapshot,
     },

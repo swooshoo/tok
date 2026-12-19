@@ -1,12 +1,13 @@
 {
   "nominateSeconds": 20,
   "bidSeconds": 10,
+  "host": "Swooshoo#4444",
   "teams": [
-    { "captain": "beastmaker1000#NA1", "name": "Team Ben", "color": "#61caff", "budget": 200 },
-    { "captain": "stacats#NA1", "name": "Team Aaron", "color": "#ff7b00", "budget": 200 },
-    { "captain": "Elliot#KlM", "name": "Team Elliot", "color": "#b48cff", "budget": 190 },
+    { "captain": "beastmaker1000#NA1", "name": "Team Ben", "color": "#61caff", "budget": 195 },
+    { "captain": "stacats#NA1", "name": "Team Aaron", "color": "#ff7b00", "budget": 205 },
+    { "captain": "Elliot#KlM", "name": "Team Elliot", "color": "#b48cff", "budget": 210 },
     { "captain": "PRESTOSTERONE#muscl", "name": "Team Preston", "color": "#f62323", "budget": 190 },
-    { "captain": "Swooshoo#4444", "name": "Team Eliot", "color": "#4fc98a", "budget": 190 },
-    { "captain": "Shanya#NA1", "name": "Team Alan", "color": "#25a8a0", "budget": 175 }
+    { "captain": "Swooshoo#4444", "name": "Team Eliot", "color": "#4fc98a", "budget": 185 },
+    { "captain": "Shanya#NA1", "name": "Team Alan", "color": "#ffe600", "budget": 190 }
   ]
 }

@@ -107,6 +107,9 @@ impl Player {
 struct DraftFile {
     nominate_seconds: u64,
     bid_seconds: u64,
+    /// The captain who also hosts: the host's passcode drafts for their team.
+    #[serde(default)]
+    host: Option<String>,
     /// In first-round nomination order.
     teams: Vec<TeamFile>,
 }
@@ -201,6 +204,8 @@ pub struct AuctionRecord {
 pub struct Draft {
     pub players: Vec<Player>,
     pub teams: Vec<Team>,
+    /// The team whose captain hosts, if one does (`host` in draft.json).
+    pub host_team: Option<usize>,
     nominate_ms: u64,
     bid_ms: u64,
     sales: Vec<Sale>,
@@ -268,9 +273,20 @@ impl Draft {
             }
         }
 
+        let host_team = match &config.host {
+            None => None,
+            Some(host) => Some(
+                teams
+                    .iter()
+                    .position(|team| players[team.captain].id.eq_ignore_ascii_case(host.trim()))
+                    .ok_or_else(|| format!("draft.json: the host \"{host}\" is not one of the captains"))?,
+            ),
+        };
+
         let draft = Draft {
             players,
             teams,
+            host_team,
             nominate_ms: config.nominate_seconds.max(1) * 1000,
             bid_ms: config.bid_seconds.max(1) * 1000,
             sales: Vec::new(),
@@ -564,8 +580,12 @@ impl Draft {
     // --- host ----------------------------------------------------------------
 
     pub fn pause(&mut self, now: u64) -> Rule {
+        self.pause_because(now, "The host paused the draft.".to_string())
+    }
+
+    /// Stops the clock with `reason` shown to everyone, keeping any auction.
+    pub fn pause_because(&mut self, now: u64, reason: String) -> Rule {
         self.tick(now);
-        let reason = "The host paused the draft.".to_string();
         self.phase = match &self.phase {
             Phase::Nominating { .. } => Phase::Paused { auction: None, remaining: None, reason },
             Phase::Bidding { auction, deadline } => Phase::Paused {
@@ -956,6 +976,46 @@ mod tests {
             assert_eq!(draft.needed(team), 0);
             assert!(draft.lineup(team).iter().all(Option::is_some), "every lane is filled");
         }
+    }
+
+    /// Up next follows the snake (the last team in a round goes twice in a
+    /// row), and a full team drops out of it and loses its turns.
+    #[test]
+    fn full_teams_drop_out_of_the_order() {
+        let mut draft = draft();
+        let mut now = 0;
+        draft.start(now).unwrap();
+        assert_eq!(draft.upcoming(TEAM_SIZE + 1), vec![1, 2, 3, 4, 5, 5]);
+
+        // Ben (team 0) buys whoever the first four nominators put up.
+        while draft.needed(0) > 0 {
+            let nominator = draft.slot_team(draft.turn);
+            let view = draft.view();
+            let fits = |team: usize, id: &serde_json::Value| view["teams"][team]["eligible"].as_array().unwrap().contains(id);
+            let player = view["teams"][nominator]["eligible"].as_array().unwrap().iter()
+                .find(|id| fits(0, id)).expect("a player both teams can take").as_str().unwrap().to_string();
+            draft.nominate(nominator, &player, 1, now).unwrap();
+            if nominator != 0 {
+                draft.bid(0, 2, now).unwrap();
+            }
+            now += draft.bid_ms;
+            draft.tick(now);
+        }
+        assert_eq!(draft.turn, 4, "Ben filled up on the first four turns");
+        assert_eq!(draft.upcoming(TEAM_SIZE + 1), vec![5, 5, 4, 3, 2, 1], "Ben is gone from Up next");
+
+        // From here every nominator keeps their own pick, to the end; Ben's
+        // snake turns (slots 11 and 12) are skipped.
+        while !matches!(draft.phase, Phase::Done) {
+            let nominator = draft.slot_team(draft.turn);
+            assert_ne!(nominator, 0, "a full team never nominates");
+            assert!(!draft.upcoming(TEAM_SIZE + 1).contains(&0));
+            let player = pool_player(&draft, nominator);
+            draft.nominate(nominator, &player, 1, now).unwrap();
+            now += draft.bid_ms;
+            draft.tick(now);
+        }
+        assert!(draft.upcoming(TEAM_SIZE + 1).is_empty());
     }
 
     /// A hundred random drafts: whatever captains pick, every team ends up
