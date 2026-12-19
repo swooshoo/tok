@@ -1730,6 +1730,12 @@ button {
     width: 38px;
   }
 
+  /* Standings and Draft fill the right side on a phone. Admin only exists
+     locally, where it is used on a computer, so it drops out here. */
+  .nav__link--admin {
+    display: none;
+  }
+
   .hero__stage {
     height: 360px;
   }

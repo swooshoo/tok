@@ -63,9 +63,9 @@ one line below it.
 ## Header (`Layout.tsx`)
 
 - A three-column grid with the crown logo (a link home) on the exact centre
-  line: **Info · Rosters | crown | Standings · Admin**.
+  line: **Info · Rosters | crown | Standings · Draft · Admin**.
 - "Standings" is the `/bracket` route. "Admin" only appears in dev
-  (`ADMIN_AVAILABLE`), so production has Standings alone on the right.
+  (`ADMIN_AVAILABLE`), so production has Standings · Draft on the right.
 - There is no hamburger menu; all links fit at phone width.
 - Nav items are defined in `src/nav.ts` (`NAV_LEFT`, `NAV_RIGHT`).
 
@@ -149,7 +149,7 @@ Built 2026-12-15. README "The live draft" has the rules and the Render steps.
   data), passcodes as a Secret File, and `VITE_DRAFT_URL` on the static site.
   The host's browser keeps a backup (`tok-draft-backup` in localStorage) with a
   Restore button, because Render's disk is wiped on sleep or redeploy.
-- Not in the nav (pending the user's call). Results come out as a JSON
+- In the nav right of Standings (added 2026-12-18). Results come out as a JSON
   download from the host bar; copying them into `teams.json` is still by hand.
 - Tested with `cargo test` (rules, plus 100 random drafts that must all
   finish) and by scripting captains over WebSockets

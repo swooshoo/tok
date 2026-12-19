@@ -35,7 +35,7 @@ semifinals are filled in, because the site does not track what breaks it.
 | `/`        | Tournament home — the name, and a crown that unlocks the nav and shows the start time when clicked. Sections with nothing in them yet (about, rules, prize, location) hide themselves rather than showing empty boxes. |
 | `/rosters` | All six teams, their five lanes, captains, and win–loss records, then a card for everyone who signed up (`backend/data/players.csv`) |
 | `/bracket` | "Standings" in the nav — the Swiss stage as a flow chart, then the knockout stage and champion. Tie-break rules are behind the info button |
-| `/draft`   | The live auction draft. Captains and the host only, by passcode; not in the nav. See [The live draft](#the-live-draft). |
+| `/draft`   | The live auction draft. Captains and the host only, by passcode; "Draft" in the nav. See [The live draft](#the-live-draft). |
 | `/admin`   | Login-gated console for teams, rosters, and results. **Local only** — on the published site this route explains itself and the nav link is hidden. |
 
 Everything the site shows comes from three JSON files, plus `players.csv` for the

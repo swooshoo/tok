@@ -12,7 +12,11 @@ export const NAV_LEFT: NavItem[] = [
 ]
 
 /** Right of the centre crown. Admin is appended where the API runs. */
-export const NAV_RIGHT: NavItem[] = [{ to: '/bracket', label: 'Standings' }]
+export const NAV_RIGHT: NavItem[] = [
+  { to: '/bracket', label: 'Standings' },
+  // Anyone can open it; only a captain's or the host's passcode gets in.
+  { to: '/draft', label: 'Draft' },
+]
 
 /**
  * The landing page's crown unlocks the site navigation and the start time.
