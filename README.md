@@ -175,6 +175,7 @@ Sessions are held in memory, so restarting the server signs the admin out.
 | `TOK_SECRETS_FILE` | `secrets.toml`     | Admin login and draft passcodes                |
 | `TOK_MODE`         | (unset)            | `draft` runs the live draft only, no admin     |
 | `TOK_DRAFT_STATE_FILE` | `draft-state.json` | Where the draft is saved after every change |
+| `TOK_DRAFT_BOTS`   | on in debug builds | `1` lets the host run test bots in the draft   |
 | `TOK_ALLOW_CORS`   | on in debug builds | Permissive CORS, for the Vite dev server       |
 | `RUST_LOG`         | `tok_backend=info` | Log filter                                     |
 
@@ -275,9 +276,21 @@ paused. On Render that file is lost when the service sleeps or redeploys,
 so the host's browser keeps its own copy: a **Restore backup** button appears
 for the host whenever that copy is further along than the server.
 
+**The draft log.** The host's page has a log under the auction block: every
+nomination, raise, sale and pause, with the time. Only the host's pages are
+sent it. It is kept in memory, so a server restart starts a new one.
+
 **Locally** it runs with everything else: `cargo run`, `npm run dev`, then
 <http://localhost:5173/draft>. Open a few browser windows (or private
 windows, since codes are remembered per browser) to play several captains.
+
+**Test bots.** On a test server (`cargo run`, or any server started with
+`TOK_DRAFT_BOTS=1`) the log has a **Run bots** button. Bots then nominate
+and bid for every team whose captain is not connected, and for the host's
+own team too if **Bot my team** is ticked. They go through the same rules as
+everyone, take a second or two to think, value players by rank and their
+money per open spot, and finish a whole draft in about 15 minutes. The
+release build on Render has no bots unless that variable is set.
 
 ### Putting the draft on Render
 
@@ -316,7 +329,8 @@ Dockerfile           unused; the web-service path, kept for reference
 backend/
   src/
     main.rs          server setup, routing, static file serving, draft-only mode
-    draft.rs         the live draft's rules, lane lock and save format
+    draft.rs         the live draft's rules, lane lock, log and save format
+    draft/bots.rs    test bots that play for absent captains
     models.rs        data shapes, shared with the client via camelCase JSON
     store.rs         JSON file store, in-memory cache, atomic writes, seeding
     secrets.rs       admin login and draft passcodes

@@ -188,10 +188,32 @@ Built 2026-12-15. README "The live draft" has the rules and the Render steps.
   size when nobody is on the block), price and leader ("$–", "No bids yet"),
   clock ("–" when idle, frozen while paused), opening bid, bid buttons, a
   one-line note (why you can't bid, or a hint), money left, Up next. The host
-  bar is a fixed 3 x 2 grid (Start/Pause/Resume, Call off, Undo sale,
+  controls are a fixed 3 x 2 grid (Start/Pause/Resume, Call off, Undo sale,
   Restore, Export, Reset); the user likes it as it is. Only the body is
-  pinned; the header scrolls away. It measured 770px tall in every state, which fits a 900px
-  window.
+  pinned; the header scrolls away. A captain's sidebar is 654px tall.
+- Host sidebar (2026-12-19, user's request): under the auction block, a
+  **draft log** (`DraftLogPanel`): each nomination, raise, sale and pause
+  with its time, team names in team colour, following new lines unless
+  scrolled up. The server keeps it (`Draft::note`, last 300 lines, not
+  saved) and sends it on a separate channel to host pages only. Under the
+  log, the host controls are a **fold-down block** (`HostDock`, header
+  "Host controls" with the status, open/folded remembered in
+  `tok-draft-host-dock`) stuck to the bottom of the sidebar; below 1100px
+  it is fixed to the bottom right of the screen. `useFitToScreen` sets the
+  host sidebar's height to the room left on screen as the page scrolls, so
+  the block is always visible; the log takes what is left (180px minimum).
+  The host's auction block is tighter (clock beside the price, smaller
+  gaps: 535px). It all fits at 1080px tall; at 900px it fits with the
+  controls folded, otherwise the sidebar scrolls under them.
+- **Test bots** (2026-12-19, user's request to simulate drafts as host):
+  `backend/src/draft/bots.rs`, on only in debug builds or with
+  `TOK_DRAFT_BOTS=1` (so not on Render). "Run bots" in the log; they play
+  every team with no connected page, plus the host's team if "Bot my team"
+  is ticked. They value players by rank weight x money per open spot x a
+  fixed per-team taste, nominate from their top five, think 1-3 s, and
+  raise in small steps near their limit. A full bot draft takes about 15
+  minutes at the real clocks; early stars sell for $50-70. A faster-clock
+  option was not built.
 - Status strip (`DraftStatus`) between "The Draft" and "Teams": whose turn it
   is, pause reasons and the last sale, with no small label above the title. It has a 150px minimum height so the
   teams don't move as the message changes.

@@ -22,11 +22,17 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+mod bots;
+pub use bots::Bots;
+
 /// Players per team, captain included. One per lane.
 pub const TEAM_SIZE: usize = 5;
 
 /// A paused auction gets at least this long on the clock when it resumes.
 const MIN_RESUME_MS: u64 = 5_000;
+
+/// The draft log keeps this many lines, newest last.
+const LOG_LINES: usize = 300;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -200,6 +206,29 @@ pub struct AuctionRecord {
     pub amount: u32,
 }
 
+/// One line of the draft log the host sees: who did what, and when.
+#[derive(Debug, Clone, Serialize)]
+pub struct LogLine {
+    /// Server time, in milliseconds.
+    pub at: u64,
+    /// The team that made the move, if a team did.
+    pub team: Option<usize>,
+    pub kind: LogKind,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LogKind {
+    Nominate,
+    Bid,
+    Sold,
+    Pause,
+    Host,
+    Bots,
+    Done,
+}
+
 #[derive(Debug, Clone)]
 pub struct Draft {
     pub players: Vec<Player>,
@@ -212,6 +241,9 @@ pub struct Draft {
     /// The current nomination turn, counted along the snake order.
     turn: usize,
     phase: Phase,
+    /// What has happened, for the host's log. Not saved: a restart starts a
+    /// new log.
+    log: Vec<LogLine>,
 }
 
 type Rule = Result<(), String>;
@@ -292,6 +324,7 @@ impl Draft {
             sales: Vec::new(),
             turn: 0,
             phase: Phase::Waiting,
+            log: Vec::new(),
         };
         if !draft.feasible(None) {
             return Err(
@@ -311,6 +344,25 @@ impl Draft {
     pub fn team_by_captain(&self, captain: &str) -> Option<usize> {
         let captain = captain.trim();
         (0..self.teams.len()).find(|&team| self.team_id(team).eq_ignore_ascii_case(captain))
+    }
+
+    /// A player's Riot ID without the #tag, as the page shows it.
+    fn short_name(&self, player: usize) -> &str {
+        let name = &self.players[player].summoner_name;
+        name.split('#').next().unwrap_or(name)
+    }
+
+    pub fn log(&self) -> &[LogLine] {
+        &self.log
+    }
+
+    /// Adds a line to the host's log.
+    pub fn note(&mut self, now: u64, team: Option<usize>, kind: LogKind, text: String) {
+        self.log.push(LogLine { at: now, team, kind, text });
+        if self.log.len() > LOG_LINES {
+            let extra = self.log.len() - LOG_LINES;
+            self.log.drain(..extra);
+        }
     }
 
     fn player_by_id(&self, id: &str) -> Option<usize> {
@@ -468,6 +520,7 @@ impl Draft {
         if !matches!(self.phase, Phase::Waiting) {
             return Err("The draft has already started.".into());
         }
+        self.note(now, None, LogKind::Host, "The host started the draft.".to_string());
         self.open_nominations(now);
         Ok(())
     }
@@ -476,6 +529,7 @@ impl Draft {
         self.phase = if self.skip_full_teams() {
             Phase::Nominating { deadline: now + self.nominate_ms }
         } else {
+            self.note(now, None, LogKind::Done, "The draft is done: every team has five players.".to_string());
             Phase::Done
         };
     }
@@ -503,6 +557,8 @@ impl Draft {
             auction: Auction { player, nominator: team, leader: team, amount },
             deadline: now + self.bid_ms,
         };
+        let text = format!("{} put up {} at ${amount}.", self.teams[team].name, self.short_name(player));
+        self.note(now, Some(team), LogKind::Nominate, text);
         Ok(())
     }
 
@@ -538,6 +594,8 @@ impl Draft {
             auction: Auction { player, nominator, leader: team, amount },
             deadline: now + self.bid_ms,
         };
+        let text = format!("{} raised the bid to ${amount}.", self.teams[team].name);
+        self.note(now, Some(team), LogKind::Bid, text);
         Ok(())
     }
 
@@ -553,12 +611,10 @@ impl Draft {
     pub fn tick(&mut self, now: u64) -> bool {
         match &self.phase {
             Phase::Nominating { deadline } if now >= *deadline => {
-                let team = &self.teams[self.slot_team(self.turn)];
-                self.phase = Phase::Paused {
-                    auction: None,
-                    remaining: None,
-                    reason: format!("{} ran out of time to put a player up.", team.name),
-                };
+                let team = self.slot_team(self.turn);
+                let reason = format!("{} ran out of time to put a player up.", self.teams[team].name);
+                self.note(now, Some(team), LogKind::Pause, format!("{reason} The draft is paused."));
+                self.phase = Phase::Paused { auction: None, remaining: None, reason };
                 true
             }
             Phase::Bidding { auction, deadline } if now >= *deadline => {
@@ -569,6 +625,13 @@ impl Draft {
                     amount: auction.amount,
                     turn: self.turn,
                 });
+                let text = format!(
+                    "{} bought {} for ${}.",
+                    self.teams[auction.leader].name,
+                    self.short_name(auction.player),
+                    auction.amount
+                );
+                self.note(now, Some(auction.leader), LogKind::Sold, text);
                 self.turn += 1;
                 self.open_nominations(now);
                 true
@@ -586,6 +649,7 @@ impl Draft {
     /// Stops the clock with `reason` shown to everyone, keeping any auction.
     pub fn pause_because(&mut self, now: u64, reason: String) -> Rule {
         self.tick(now);
+        let logged = reason.clone();
         self.phase = match &self.phase {
             Phase::Nominating { .. } => Phase::Paused { auction: None, remaining: None, reason },
             Phase::Bidding { auction, deadline } => Phase::Paused {
@@ -595,6 +659,7 @@ impl Draft {
             },
             _ => return Err("The draft is not running.".into()),
         };
+        self.note(now, None, LogKind::Pause, logged);
         Ok(())
     }
 
@@ -609,12 +674,13 @@ impl Draft {
             }
             None => self.open_nominations(now),
         }
+        self.note(now, None, LogKind::Host, "The host resumed the draft.".to_string());
         Ok(())
     }
 
     /// Calls off the auction in progress. The same team nominates again once
     /// the host resumes.
-    pub fn cancel(&mut self) -> Rule {
+    pub fn cancel(&mut self, now: u64) -> Rule {
         let auction = match &self.phase {
             Phase::Bidding { auction, .. } | Phase::Paused { auction: Some(auction), .. } => auction,
             _ => return Err("There is no auction to call off.".into()),
@@ -623,27 +689,32 @@ impl Draft {
             "The host called off the auction for {}.",
             self.players[auction.player].summoner_name
         );
+        self.note(now, None, LogKind::Host, reason.clone());
         self.phase = Phase::Paused { auction: None, remaining: None, reason };
         Ok(())
     }
 
     /// Takes back the last sale: the player returns to the pool, the money to
     /// the team, and the turn to whoever nominated them.
-    pub fn undo(&mut self) -> Rule {
+    pub fn undo(&mut self, now: u64) -> Rule {
         let sale = self.sales.pop().ok_or("Nobody has been bought yet.")?;
         self.turn = sale.turn;
         let reason = format!(
             "The host undid {}'s sale to {}. The ${} is back in their budget.",
             self.players[sale.player].summoner_name, self.teams[sale.team].name, sale.amount
         );
+        self.note(now, Some(sale.team), LogKind::Host, reason.clone());
         self.phase = Phase::Paused { auction: None, remaining: None, reason };
         Ok(())
     }
 
-    pub fn reset(&mut self) {
+    /// Wipes every sale and the log.
+    pub fn reset(&mut self, now: u64) {
         self.sales.clear();
         self.turn = 0;
         self.phase = Phase::Waiting;
+        self.log.clear();
+        self.note(now, None, LogKind::Host, "The host reset the draft.".to_string());
     }
 
     // --- saving --------------------------------------------------------------
@@ -678,7 +749,7 @@ impl Draft {
     /// Replaces the draft with a saved one. It comes back paused, so nothing
     /// moves until the host resumes. Nothing changes if the snapshot does not
     /// fit the current players and captains.
-    pub fn restore(&mut self, snapshot: &Snapshot, reason: &str) -> Rule {
+    pub fn restore(&mut self, snapshot: &Snapshot, reason: &str, now: u64) -> Rule {
         let mut next = self.clone();
         next.sales.clear();
         for record in &snapshot.sales {
@@ -732,6 +803,7 @@ impl Draft {
                 reason: reason.to_string(),
             }
         };
+        next.note(now, None, LogKind::Host, reason.to_string());
         *self = next;
         Ok(())
     }
@@ -1079,10 +1151,10 @@ mod tests {
 
         let saved = draft.snapshot();
         let mut copy = self::draft();
-        copy.restore(&saved, "restored").unwrap();
+        copy.restore(&saved, "restored", 0).unwrap();
         assert_eq!(copy.snapshot().sales.len(), 1);
 
-        draft.undo().unwrap();
+        draft.undo(0).unwrap();
         assert_eq!(draft.money(team), draft.teams[team].budget);
         assert_eq!(draft.slot_team(draft.turn), team);
     }

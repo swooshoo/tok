@@ -67,6 +67,32 @@ export interface DraftState {
   snapshot: Snapshot
 }
 
+/** One line of the host's draft log. */
+export interface LogLine {
+  /** Server time, in ms. */
+  at: number
+  /** The team that moved, if a team did. */
+  team: number | null
+  kind: 'nominate' | 'bid' | 'sold' | 'pause' | 'host' | 'bots' | 'done'
+  text: string
+}
+
+/** The test bots, which play for captains who are not here (test servers only). */
+export interface Bots {
+  available: boolean
+  on: boolean
+  /** They play the host's own team too. */
+  mine: boolean
+  /** The teams they play right now. */
+  teams: number[]
+}
+
+/** The host's log, sent to the host only. */
+export interface DraftLog {
+  lines: LogLine[]
+  bots: Bots
+}
+
 export interface Seat {
   /** The team this page bids for, if a captain's code was entered. */
   team: number | null
@@ -78,6 +104,7 @@ type ServerMessage =
   | { type: 'joined'; team: number | null; host: boolean }
   | { type: 'refused'; message: string }
   | { type: 'error'; message: string }
+  | ({ type: 'log' } & DraftLog)
 
 export type ClientMessage =
   | { type: 'nominate'; player: string; amount: number }
@@ -85,6 +112,7 @@ export type ClientMessage =
   | { type: 'host'; action: 'start' | 'pause' | 'resume' | 'cancel' | 'undo' | 'reset' }
   | { type: 'restore'; snapshot: Snapshot }
   | { type: 'leave' }
+  | { type: 'bots'; on: boolean; mine: boolean }
 
 export type Connection = 'connecting' | 'open' | 'lost'
 
@@ -127,6 +155,7 @@ export function useDraft() {
   const [connection, setConnection] = useState<Connection>('connecting')
   const [seat, setSeat] = useState<Seat>({ team: null, host: false })
   const [state, setState] = useState<DraftState | null>(null)
+  const [log, setLog] = useState<DraftLog | null>(null)
   /** Add to Date.now() to get the server's time. */
   const [offset, setOffset] = useState(0)
   const [refusal, setRefusal] = useState<string | null>(null)
@@ -152,6 +181,7 @@ export function useDraft() {
         attempts = 0
         setConnection('open')
         setSeat({ team: null, host: false })
+        setLog(null)
         const codes = savedCodes()
         setRejoining(codes.length > 0)
         pending.current = [...codes]
@@ -182,6 +212,9 @@ export function useDraft() {
           }
           case 'error':
             setNotice({ id: Date.now(), message: message.message })
+            break
+          case 'log':
+            setLog({ lines: message.lines, bots: message.bots })
             break
         }
       }
@@ -226,12 +259,13 @@ export function useDraft() {
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify({ type: 'leave' }))
     saveCodes([])
     setState(null)
+    setLog(null)
     setSeat({ team: null, host: false })
     socket.current?.close()
   }, [])
 
   const joined = seat.host || seat.team !== null
-  return { connection, seat, joined, rejoining, state, offset, refusal, notice, send, join, leave }
+  return { connection, seat, joined, rejoining, state, log, offset, refusal, notice, send, join, leave }
 }
 
 /** Milliseconds left on a server deadline, updated several times a second. */

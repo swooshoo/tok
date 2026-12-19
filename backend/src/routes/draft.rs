@@ -7,7 +7,8 @@
 //!
 //! Every change is sent to every page that has joined, and saved to
 //! `TOK_DRAFT_STATE_FILE` (default `draft-state.json`) so a restart can pick
-//! up where it left off.
+//! up where it left off. The host's pages also get the draft log, and on a
+//! test server the switch for the bots ([`crate::draft::Bots`]).
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -23,7 +24,7 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio::sync::watch;
 
-use crate::draft::{Draft, Snapshot};
+use crate::draft::{Bots, Draft, Snapshot};
 use crate::secrets::DraftSecrets;
 
 /// How often the clocks are checked.
@@ -48,6 +49,12 @@ pub struct DraftHub {
     unconfigured: Option<String>,
     /// The latest state as JSON, for every page that has joined.
     state: watch::Sender<Arc<str>>,
+    /// The draft log and the bots' switch as JSON, for the host's pages only.
+    log: watch::Sender<Arc<str>>,
+    /// Stand-in captains, on a test server only. Locked after `draft`.
+    bots: Option<Mutex<Bots>>,
+    /// How many open pages draft for each team. Locked after `draft`.
+    present: Mutex<Vec<usize>>,
     save_to: PathBuf,
 }
 
@@ -106,7 +113,7 @@ impl DraftHub {
             let restored = serde_json::from_str::<Snapshot>(&raw)
                 .map_err(|error| error.to_string())
                 .and_then(|snapshot| {
-                    draft.restore(&snapshot, "The draft server restarted. The host can resume.")
+                    draft.restore(&snapshot, "The draft server restarted. The host can resume.", now_ms())
                 });
             match restored {
                 Ok(()) => tracing::info!(file = %save_to.display(), "picked up the saved draft"),
@@ -114,17 +121,42 @@ impl DraftHub {
             }
         }
 
+        // Bots are for trying the draft out: a debug build (`cargo run`) has
+        // them, a release build (Render) only with TOK_DRAFT_BOTS=1.
+        let bots_allowed = cfg!(debug_assertions) || std::env::var("TOK_DRAFT_BOTS").is_ok_and(|value| value == "1");
+        let bots = bots_allowed.then(|| Mutex::new(Bots::new(now_ms())));
+
         let (state, _) = watch::channel(Arc::from(draft.view().to_string()));
+        let (log, _) = watch::channel(Arc::from(""));
         let host_team = draft.host_team;
-        let hub = Arc::new(Self { draft: Mutex::new(draft), codes, host_team, unconfigured, state, save_to });
+        let present = Mutex::new(vec![0; draft.teams.len()]);
+        let hub = Arc::new(Self {
+            draft: Mutex::new(draft),
+            codes,
+            host_team,
+            unconfigured,
+            state,
+            log,
+            bots,
+            present,
+            save_to,
+        });
+        hub.publish_log(&hub.draft.lock().expect("draft lock"));
 
         let clock = Arc::clone(&hub);
         tokio::spawn(async move {
             let mut every = tokio::time::interval(TICK);
             loop {
                 every.tick().await;
+                let now = now_ms();
                 let mut draft = clock.draft.lock().expect("draft lock");
-                if draft.tick(now_ms()) {
+                let mut changed = draft.tick(now);
+                if let Some(bots) = &clock.bots {
+                    let mut bots = bots.lock().expect("bots lock");
+                    let playing = clock.playing(&draft, &bots);
+                    changed |= bots.step(&mut draft, &playing, now);
+                }
+                if changed {
                     clock.publish(&draft);
                 }
             }
@@ -136,10 +168,53 @@ impl DraftHub {
     /// Sends the new state to everyone and saves it.
     fn publish(&self, draft: &Draft) {
         self.state.send_replace(Arc::from(draft.view().to_string()));
+        self.publish_log(draft);
         let saved = serde_json::to_string_pretty(&draft.snapshot()).expect("snapshot serialises");
         if let Err(error) = std::fs::write(&self.save_to, saved) {
             tracing::warn!(file = %self.save_to.display(), %error, "could not save the draft");
         }
+    }
+
+    /// Sends the log and the bots' switch to the host's pages.
+    fn publish_log(&self, draft: &Draft) {
+        let bots = self.bots.as_ref().map(|bots| {
+            let bots = bots.lock().expect("bots lock");
+            let playing = self.playing(draft, &bots);
+            let teams: Vec<usize> = (0..playing.len()).filter(|&team| playing[team]).collect();
+            json!({ "available": true, "on": bots.on, "mine": bots.mine, "teams": teams })
+        });
+        let message = json!({
+            "type": "log",
+            "lines": draft.log(),
+            "bots": bots.unwrap_or_else(|| json!({ "available": false, "on": false, "mine": false, "teams": [] })),
+        });
+        self.log.send_replace(Arc::from(message.to_string()));
+    }
+
+    /// The teams the bots play: every team nobody is drafting for, and the
+    /// host's own team if the host asked.
+    fn playing(&self, draft: &Draft, bots: &Bots) -> Vec<bool> {
+        let present = self.present.lock().expect("present lock");
+        (0..draft.teams.len())
+            .map(|team| present[team] == 0 || (bots.mine && self.host_team == Some(team)))
+            .collect()
+    }
+
+    /// Moves a page from one team to another (or to none), so the bots know
+    /// who is here, and tells the host.
+    fn seat(&self, who: &mut Seat, team: Option<usize>) {
+        let draft = self.draft.lock().expect("draft lock");
+        {
+            let mut present = self.present.lock().expect("present lock");
+            if let Some(old) = who.team {
+                present[old] = present[old].saturating_sub(1);
+            }
+            if let Some(new) = team {
+                present[new] += 1;
+            }
+        }
+        who.team = team;
+        self.publish_log(&draft);
     }
 
     async fn handle(&self, who: &mut Seat, text: &str) -> Option<String> {
@@ -159,10 +234,10 @@ impl DraftHub {
                 Access::Host => {
                     who.host = true;
                     if self.host_team.is_some() {
-                        who.team = self.host_team;
+                        self.seat(who, self.host_team);
                     }
                 }
-                Access::Captain(team) => who.team = Some(team),
+                Access::Captain(team) => self.seat(who, Some(team)),
             }
             return Some(json!({ "type": "joined", "team": who.team, "host": who.host }).to_string());
         }
@@ -187,6 +262,8 @@ impl DraftHub {
             if draft.pause_because(now, reason).is_ok() {
                 self.publish(&draft);
             }
+            drop(draft);
+            self.seat(who, None);
             *who = Seat::default();
             return None;
         }
@@ -203,15 +280,23 @@ impl DraftHub {
                 HostAction::Start => draft.start(now),
                 HostAction::Pause => draft.pause(now),
                 HostAction::Resume => draft.resume(now),
-                HostAction::Cancel => draft.cancel(),
-                HostAction::Undo => draft.undo(),
+                HostAction::Cancel => draft.cancel(now),
+                HostAction::Undo => draft.undo(now),
                 HostAction::Reset => {
-                    draft.reset();
+                    draft.reset(now);
                     Ok(())
                 }
             }),
             ClientMessage::Restore { snapshot } => host().and_then(|()| {
-                draft.restore(&snapshot, "Restored from the host's backup. The host can resume.")
+                draft.restore(&snapshot, "Restored from the host's backup. The host can resume.", now)
+            }),
+            ClientMessage::Bots { on, mine } => host().and_then(|()| {
+                let bots = self.bots.as_ref().ok_or("Bots only run on a test server.")?;
+                let mut bots = bots.lock().expect("bots lock");
+                bots.mine = mine;
+                let playing = self.playing(&draft, &bots);
+                bots.set(&mut draft, on, mine, &playing, now);
+                Ok(())
             }),
         };
 
@@ -257,6 +342,13 @@ enum ClientMessage {
     },
     /// The page is leaving on purpose (the Leave button), not just dropping.
     Leave,
+    /// The host switches the bots on or off (`mine`: they play the host's
+    /// team too).
+    Bots {
+        on: bool,
+        #[serde(default)]
+        mine: bool,
+    },
     Restore {
         snapshot: Snapshot,
     },
@@ -293,10 +385,11 @@ async fn connect(socket: WebSocketUpgrade, State(hub): State<Arc<DraftHub>>) -> 
 
 async fn serve(mut socket: WebSocket, hub: Arc<DraftHub>) {
     let mut updates = hub.state.subscribe();
+    let mut logs = hub.log.subscribe();
     let mut who = Seat::default();
     let mut keepalive = tokio::time::interval(KEEPALIVE);
 
-    loop {
+    'serve: loop {
         let outgoing = tokio::select! {
             incoming = socket.recv() => {
                 let text = match incoming {
@@ -304,13 +397,24 @@ async fn serve(mut socket: WebSocket, hub: Arc<DraftHub>) {
                     Some(Ok(Message::Close(_))) | Some(Err(_)) | None => break,
                     Some(Ok(_)) => continue,
                 };
-                let had_joined = who.joined();
+                let (had_joined, was_host) = (who.joined(), who.host);
                 let mut replies: Vec<String> = hub.handle(&mut who, text.as_str()).await.into_iter().collect();
-                // Someone who just joined gets the draft straight away.
+                // Someone who just joined gets the draft straight away, and
+                // the host gets the log.
                 if !had_joined && who.joined() {
                     replies.push(state_message(&updates.borrow_and_update()));
                 }
+                if !was_host && who.host {
+                    replies.push(logs.borrow_and_update().to_string());
+                }
                 replies
+            }
+            changed = logs.changed() => {
+                if changed.is_err() {
+                    break;
+                }
+                let log = logs.borrow_and_update().clone();
+                if who.host { vec![log.to_string()] } else { Vec::new() }
             }
             changed = updates.changed() => {
                 if changed.is_err() {
@@ -329,10 +433,13 @@ async fn serve(mut socket: WebSocket, hub: Arc<DraftHub>) {
 
         for message in outgoing {
             if socket.send(Message::Text(message.into())).await.is_err() {
-                return;
+                break 'serve;
             }
         }
     }
+    // A page that closes no longer counts as here, so the bots can take over
+    // its team.
+    hub.seat(&mut who, None);
 }
 
 /// The time goes in as it is sent, so the page can line its clock up with the

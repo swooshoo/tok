@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type RefObject } from 'react'
 
 import { DraftPlayerCard, FillIcon } from '../components/DraftPlayerCard'
 import { CrownMark, User } from '../components/icons'
@@ -8,8 +8,10 @@ import {
   useCountdown,
   useDraft,
   type ClientMessage,
+  type DraftLog,
   type DraftState,
   type DraftTeam,
+  type LogLine,
   type Notice,
   type Seat,
   type Snapshot,
@@ -43,6 +45,7 @@ export function DraftPage() {
   return (
     <DraftRoom
       state={draft.state}
+      log={draft.log}
       seat={draft.seat}
       offset={draft.offset}
       connected={draft.connection === 'open'}
@@ -113,6 +116,7 @@ function DraftGate({
 
 function DraftRoom({
   state,
+  log,
   seat,
   offset,
   connected,
@@ -121,6 +125,7 @@ function DraftRoom({
   leave,
 }: {
   state: DraftState
+  log: DraftLog | null
   seat: Seat
   offset: number
   connected: boolean
@@ -143,6 +148,8 @@ function DraftRoom({
   }, [seat.host, state.snapshot])
 
   const myTurn = state.status === 'nominating' && seat.team !== null && state.nominator === seat.team
+  const sideBody = useRef<HTMLDivElement>(null)
+  useFitToScreen(sideBody, seat.host)
 
   return (
     <div className="shell draft">
@@ -176,8 +183,10 @@ function DraftRoom({
               <LeaveButton host={seat.host} onLeave={leave} />
             </div>
           </header>
-          {/* Pinned under the nav as the page scrolls; the heading is not. */}
-          <div className="draft__side-body">
+          {/* Pinned under the nav as the page scrolls; the heading is not. The
+              host also gets the draft log under the auction, and the host
+              controls folded into a block at the bottom. */}
+          <div ref={sideBody} className={`draft__side-body${seat.host ? ' draft__side-body--host' : ''}`}>
             <Stage
               state={state}
               seat={seat}
@@ -187,7 +196,12 @@ function DraftRoom({
               opening={opening}
               setOpening={setOpening}
             />
-            {seat.host && <HostBar state={state} players={players} send={send} />}
+            {seat.host && (
+              <>
+                <DraftLogPanel log={log} state={state} seat={seat} offset={offset} send={send} />
+                <HostDock state={state} players={players} send={send} />
+              </>
+            )}
           </div>
         </aside>
 
@@ -219,6 +233,35 @@ function DraftRoom({
       {notice && <Toast key={notice.id} message={notice.message} />}
     </div>
   )
+}
+
+/**
+ * Keeps the host's sidebar exactly as tall as the screen below its top, as
+ * that top moves up under the nav while the page scrolls, so the host
+ * controls at its bottom are always on screen. Sets `--side-fit`.
+ */
+function useFitToScreen(ref: RefObject<HTMLElement | null>, on: boolean) {
+  useEffect(() => {
+    const element = ref.current
+    if (!on || !element) return
+    let frame = 0
+    const fit = () => {
+      frame = 0
+      const top = Math.max(element.getBoundingClientRect().top, 0)
+      element.style.setProperty('--side-fit', `${Math.max(320, window.innerHeight - top - 20)}px`)
+    }
+    const queue = () => {
+      if (!frame) frame = requestAnimationFrame(fit)
+    }
+    fit()
+    window.addEventListener('scroll', queue, { passive: true })
+    window.addEventListener('resize', queue)
+    return () => {
+      window.removeEventListener('scroll', queue)
+      window.removeEventListener('resize', queue)
+      cancelAnimationFrame(frame)
+    }
+  }, [ref, on])
 }
 
 // --- the draft's status (main column) -------------------------------------------
@@ -575,6 +618,165 @@ function Stepper({
 
 // --- host -----------------------------------------------------------------------
 
+/** Remembers whether the host left the controls folded or open. */
+const DOCK_KEY = 'tok-draft-host-dock'
+
+const STATUS_LABELS: Record<DraftState['status'], string> = {
+  waiting: 'Not started',
+  nominating: 'Running',
+  bidding: 'Running',
+  paused: 'Paused',
+  done: 'Done',
+}
+
+/**
+ * The host controls, folded into a block at the bottom of the sidebar (at the
+ * bottom right of the screen on a narrow one). The header opens and folds the
+ * 3 x 2 grid of controls.
+ */
+function HostDock({ state, players, send }: { state: DraftState; players: Players; send: Send }) {
+  const [open, setOpen] = useState(() => localStorage.getItem(DOCK_KEY) !== 'folded')
+  const toggle = () => {
+    localStorage.setItem(DOCK_KEY, open ? 'folded' : 'open')
+    setOpen(!open)
+  }
+  return (
+    <section className={`host-dock${open ? ' is-open' : ''}`} aria-label="Host controls">
+      <button
+        type="button"
+        className="host-dock__toggle"
+        aria-expanded={open}
+        aria-controls="host-dock-panel"
+        onClick={toggle}
+      >
+        <span className="host-dock__label">Host controls</span>
+        <span className={`host-dock__status is-${state.status}`}>{STATUS_LABELS[state.status]}</span>
+        <svg className="host-dock__chevron" width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+          <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      <div className="host-dock__panel" id="host-dock-panel" inert={!open}>
+        <div className="host-dock__inner">
+          <HostBar state={state} players={players} send={send} />
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/**
+ * Every move as it happens, for the host only: who put whom up, each raise,
+ * each sale, and the pauses. On a test server it also has the switch for the
+ * bots, which play for every captain who is not here.
+ */
+function DraftLogPanel({
+  log,
+  state,
+  seat,
+  offset,
+  send,
+}: {
+  log: DraftLog | null
+  state: DraftState
+  seat: Seat
+  offset: number
+  send: Send
+}) {
+  const list = useRef<HTMLOListElement>(null)
+  // Follows new lines unless the host has scrolled up to read older ones.
+  const following = useRef(true)
+  const lines = log?.lines ?? []
+  const bots = log?.bots
+  const myTeam = seat.team === null ? null : state.teams[seat.team]
+
+  useLayoutEffect(() => {
+    const element = list.current
+    if (element && following.current) element.scrollTop = element.scrollHeight
+  }, [log])
+
+  const setBots = (on: boolean, mine: boolean) => send({ type: 'bots', on, mine })
+  const botTeams = bots?.teams.map((team) => state.teams[team]) ?? []
+
+  return (
+    <section className="draft-log card" aria-label="Draft log">
+      <header className="draft-log__head">
+        <h2 className="draft-log__title">Draft log</h2>
+        {bots?.available && (
+          <div className="draft-log__bots">
+            {myTeam && (
+              <label className="draft-log__mine" title={`Let the bots draft for ${myTeam.name} too`}>
+                <input type="checkbox" checked={bots.mine} onChange={(event) => setBots(bots.on, event.target.checked)} />
+                Bot my team
+              </label>
+            )}
+            <button
+              type="button"
+              className={`btn btn--sm${bots.on ? '' : ' btn--accent'}`}
+              aria-pressed={bots.on}
+              onClick={() => setBots(!bots.on, bots.mine)}
+            >
+              {bots.on ? 'Stop bots' : 'Run bots'}
+            </button>
+          </div>
+        )}
+      </header>
+      {bots?.available && (
+        <p className="draft-log__playing" title={botTeams.map((team) => team.name).join(', ')}>
+          {botTeams.length === 0 ? (
+            'Every captain is here, so the bots have no team to play.'
+          ) : (
+            <>
+              {bots.on ? 'Bots playing ' : 'Bots would play '}
+              {botTeams.map((team, index) => (
+                <span key={team.id} style={teamColor(team)}>
+                  {index > 0 && ', '}
+                  <strong>{team.name}</strong>
+                </span>
+              ))}
+            </>
+          )}
+        </p>
+      )}
+      <ol
+        ref={list}
+        className="draft-log__lines"
+        onScroll={(event) => {
+          const element = event.currentTarget
+          following.current = element.scrollHeight - element.scrollTop - element.clientHeight < 24
+        }}
+      >
+        {lines.length === 0 ? (
+          <li className="draft-log__empty">Moves show up here as they happen.</li>
+        ) : (
+          lines.map((line, index) => <LogEntry key={`${line.at}-${index}`} line={line} state={state} offset={offset} />)
+        )}
+      </ol>
+    </section>
+  )
+}
+
+function LogEntry({ line, state, offset }: { line: LogLine; state: DraftState; offset: number }) {
+  const team = line.team === null ? null : state.teams[line.team]
+  const time = new Date(line.at - offset).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+  // The team's name, in its colour, where the line starts with it.
+  const named = team !== null && line.text.startsWith(team.name)
+  return (
+    <li className={`draft-log__line is-${line.kind}`} style={team ? teamColor(team) : undefined}>
+      <time className="draft-log__time">{time}</time>
+      <span className="draft-log__text">
+        {named ? (
+          <>
+            <strong>{team.name}</strong>
+            {line.text.slice(team.name.length)}
+          </>
+        ) : (
+          line.text
+        )}
+      </span>
+    </li>
+  )
+}
+
 function HostBar({ state, players, send }: { state: DraftState; players: Players; send: Send }) {
   const host = (action: Extract<ClientMessage, { type: 'host' }>['action']) => send({ type: 'host', action })
   const { status } = state
@@ -591,74 +793,71 @@ function HostBar({ state, players, send }: { state: DraftState; players: Players
         : { label: 'Resume', title: 'Resume the draft', action: () => host('resume'), accent: true }
 
   // Every control is always here, greyed out when it does not apply, so the
-  // sidebar keeps the same shape.
+  // block keeps the same shape.
   return (
-    <div className="admin-bar draft-host">
-      <span className="draft-host__label">Host</span>
-      <div className="draft-host__grid">
-        <button
-          type="button"
-          className={`btn btn--sm${flow.accent && status !== 'done' ? ' btn--accent' : ''}`}
-          title={flow.title}
-          disabled={status === 'done'}
-          onClick={flow.action}
-        >
-          {flow.label}
-        </button>
-        <button
-          type="button"
-          className="btn btn--sm"
-          title="Call off this auction: the same captain puts a player up again"
-          disabled={!state.auction}
-          onClick={() => confirm('Call off this auction? The same captain puts a player up again.') && host('cancel')}
-        >
-          Call off
-        </button>
-        <button
-          type="button"
-          className="btn btn--sm"
-          title="Undo the last sale: the player goes back in the pool"
-          disabled={state.sales.length === 0}
-          onClick={() => confirm('Undo the last sale? The player goes back in the pool.') && host('undo')}
-        >
-          Undo sale
-        </button>
-        <button
-          type="button"
-          className="btn btn--sm"
-          title={canRestore ? `Restore this browser's backup (${backup.sales.length} sold)` : 'Nothing newer to restore'}
-          disabled={!canRestore}
-          onClick={() =>
-            canRestore &&
-            confirm(`Restore this browser's backup (${backup.sales.length} sold)? It replaces the draft on the server.`) &&
-            send({ type: 'restore', snapshot: backup })
-          }
-        >
-          Restore
-        </button>
-        <button
-          type="button"
-          className="btn btn--sm"
-          title="Download the results as JSON"
-          disabled={state.sales.length === 0}
-          onClick={() => downloadResults(state, players)}
-        >
-          Export
-        </button>
-        <button
-          type="button"
-          className="btn btn--sm btn--danger"
-          title="Reset the whole draft"
-          disabled={status === 'waiting'}
-          onClick={() => {
-            if (!confirm('Reset the whole draft? Every sale is wiped.')) return
-            localStorage.removeItem(BACKUP_KEY)
-            host('reset')
-          }}
-        >
-          Reset
-        </button>
-      </div>
+    <div className="draft-host__grid">
+      <button
+        type="button"
+        className={`btn btn--sm${flow.accent && status !== 'done' ? ' btn--accent' : ''}`}
+        title={flow.title}
+        disabled={status === 'done'}
+        onClick={flow.action}
+      >
+        {flow.label}
+      </button>
+      <button
+        type="button"
+        className="btn btn--sm"
+        title="Call off this auction: the same captain puts a player up again"
+        disabled={!state.auction}
+        onClick={() => confirm('Call off this auction? The same captain puts a player up again.') && host('cancel')}
+      >
+        Call off
+      </button>
+      <button
+        type="button"
+        className="btn btn--sm"
+        title="Undo the last sale: the player goes back in the pool"
+        disabled={state.sales.length === 0}
+        onClick={() => confirm('Undo the last sale? The player goes back in the pool.') && host('undo')}
+      >
+        Undo sale
+      </button>
+      <button
+        type="button"
+        className="btn btn--sm"
+        title={canRestore ? `Restore this browser's backup (${backup.sales.length} sold)` : 'Nothing newer to restore'}
+        disabled={!canRestore}
+        onClick={() =>
+          canRestore &&
+          confirm(`Restore this browser's backup (${backup.sales.length} sold)? It replaces the draft on the server.`) &&
+          send({ type: 'restore', snapshot: backup })
+        }
+      >
+        Restore
+      </button>
+      <button
+        type="button"
+        className="btn btn--sm"
+        title="Download the results as JSON"
+        disabled={state.sales.length === 0}
+        onClick={() => downloadResults(state, players)}
+      >
+        Export
+      </button>
+      <button
+        type="button"
+        className="btn btn--sm btn--danger"
+        title="Reset the whole draft"
+        disabled={status === 'waiting'}
+        onClick={() => {
+          if (!confirm('Reset the whole draft? Every sale is wiped.')) return
+          localStorage.removeItem(BACKUP_KEY)
+          host('reset')
+        }}
+      >
+        Reset
+      </button>
     </div>
   )
 }

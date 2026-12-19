@@ -2302,9 +2302,103 @@ button {
     font-size: 46px;
   }
 
-  .draft__side .draft-host {
+  /* The host's sidebar fills the screen's height: the auction, then the
+     log taking whatever room is left, then the host controls, which stick
+     to the bottom of the screen. On a short screen the sidebar scrolls
+     under them. */
+  .draft__side-body--host {
+    display: flex;
+    flex-direction: column;
+    /* Set from script to the room left on screen (see useFitToScreen). */
+    height: var(--side-fit, calc(100vh - 108px));
+  }
+
+  .draft__side-body--host .stage {
+    flex: none;
+  }
+
+  .draft__side-body--host .draft-log {
+    flex: 1 0 auto;
+    height: 0;
+    min-height: 180px;
+  }
+
+  /* The host's auction block is tighter, to leave room for the log: the
+     clock sits beside the price, and everything is a little closer. */
+  .draft__side-body--host .stage {
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .draft__side-body--host .stage__panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 120px;
+    align-items: center;
+    gap: 8px 14px;
+  }
+
+  .draft__side-body--host .stage__panel > * {
+    grid-column: 1 / -1;
+  }
+
+  .draft__side-body--host .stage__panel > .stage__bid {
+    grid-column: 1;
+    flex-wrap: nowrap;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .draft__side-body--host .stage__panel > .clock {
+    grid-column: 2;
+    gap: 10px;
+  }
+
+  .draft__side-body--host .stage__amount {
+    font-size: 40px;
+  }
+
+  .draft__side-body--host .stage__leader {
+    min-width: 0;
+    overflow: hidden;
+    padding: 4px 10px;
+    font-size: 14px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .draft__side-body--host .clock__seconds {
+    font-size: 26px;
+  }
+
+  .draft__side-body--host .bid {
+    gap: 8px;
+  }
+
+  .draft__side-body--host .bid__btn {
+    padding: 8px 14px;
+    font-size: 16px;
+  }
+
+  .draft__side-body--host .bid__note {
+    min-height: 32px;
+    padding: 4px 12px;
+    font-size: 13px;
+  }
+
+  .draft__side-body--host .stage__next {
+    margin-top: 0;
+    padding-top: 10px;
+    gap: 4px 12px;
+    font-size: 12px;
+  }
+
+  .draft__side-body--host .host-dock {
+    position: sticky;
+    right: auto;
+    bottom: 0;
+    flex: none;
+    width: auto;
     margin-top: 12px;
-    padding: 12px 16px;
   }
 }
 
@@ -2649,13 +2743,46 @@ button {
 
 /* --- host --- */
 
-.draft-host {
-  margin: 18px 0 0;
+/* The host controls, folded into a block. In the sidebar on a wide screen;
+   pinned to the bottom right of the screen on a narrow one. */
+.host-dock {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 40;
+  width: min(400px, calc(100vw - 32px));
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
 }
 
-.draft-host__label {
-  align-self: flex-start;
-  padding-top: 8px;
+.host-dock__toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.host-dock__toggle:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.host-dock__toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.host-dock__label {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -2663,7 +2790,206 @@ button {
   color: var(--accent);
 }
 
-/* Six controls in a fixed 3 x 2 grid beside the label. */
+.host-dock__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.host-dock__status::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+
+.host-dock__status.is-nominating::before,
+.host-dock__status.is-bidding::before {
+  background: #4fc98a;
+}
+
+.host-dock__status.is-paused::before {
+  background: #ef5d50;
+}
+
+.host-dock__status.is-done::before {
+  background: var(--accent);
+}
+
+.host-dock__chevron {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform 0.2s ease;
+}
+
+.host-dock.is-open .host-dock__chevron {
+  transform: rotate(180deg);
+}
+
+/* Folds by animating the row from nothing to its full height. */
+.host-dock__panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.22s ease;
+}
+
+.host-dock.is-open .host-dock__panel {
+  grid-template-rows: 1fr;
+}
+
+.host-dock__inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.host-dock__inner .draft-host__grid {
+  padding: 2px 16px 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .host-dock__panel,
+  .host-dock__chevron {
+    transition: none;
+  }
+}
+
+/* The host's draft log: every move, newest at the bottom. */
+.draft-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin-top: 12px;
+  padding: 14px 16px;
+}
+
+.draft-log__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 34px;
+}
+
+.draft-log__title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.draft-log__bots {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.draft-log__mine {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.draft-log__mine input {
+  accent-color: var(--accent);
+}
+
+.draft-log__playing {
+  margin: 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-dim);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.draft-log__playing strong {
+  color: var(--team-color);
+  font-weight: 600;
+}
+
+.draft-log__lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  max-height: 320px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(0, 0, 0, 0.25);
+  font-size: 13px;
+  line-height: 1.45;
+  scrollbar-width: thin;
+}
+
+.draft__side-body--host .draft-log__lines {
+  max-height: none;
+}
+
+.draft-log__line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+}
+
+.draft-log__time {
+  padding-top: 1px;
+  font-size: 11.5px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.draft-log__text {
+  color: var(--text-prose);
+}
+
+.draft-log__text strong {
+  font-weight: 700;
+  color: var(--team-color);
+}
+
+.draft-log__line.is-sold .draft-log__text {
+  font-weight: 600;
+  color: var(--accent-bright);
+}
+
+.draft-log__line.is-pause .draft-log__text {
+  color: var(--live-text);
+}
+
+.draft-log__line.is-host .draft-log__text,
+.draft-log__line.is-bots .draft-log__text {
+  font-style: italic;
+  color: var(--text-muted);
+}
+
+.draft-log__line.is-done .draft-log__text {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.draft-log__empty {
+  color: var(--text-dim);
+}
+
+/* Six controls in a fixed 3 x 2 grid. */
 .draft-host__grid {
   flex: 1;
   display: grid;
