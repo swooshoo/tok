@@ -179,9 +179,22 @@ function DraftRoom({
           past, so a captain can bid without scrolling back up. "The Draft" heads the main column; who
           you are and Leave head the sidebar, over the same divider line. On a
           narrow screen the auction sits between the two. */}
-      <div className="draft__layout">
+      <div className={`draft__layout${seat.spectator ? ' draft__layout--watch' : ''}`}>
         <header className="page__head draft__head">
           <h1 className="page__title">The Draft</h1>
+          {/* A spectator has no sidebar, so who they are and Leave go here. */}
+          {seat.spectator && (
+            <div className="draft__who">
+              {!connected && (
+                <span className="pill pill--live">
+                  <span className="pill__dot" />
+                  Reconnecting
+                </span>
+              )}
+              <span className="pill">Spectating</span>
+              <LeaveButton host={false} spectator onLeave={leave} />
+            </div>
+          )}
         </header>
 
         {/* What is happening now, and the log of every move beside it. The
@@ -201,6 +214,7 @@ function DraftRoom({
           </div>
         </div>
 
+        {!seat.spectator && (
         <aside className="draft__side" aria-label="The auction">
           <header className="page__head draft__side-head">
             <div className="draft__who">
@@ -246,6 +260,7 @@ function DraftRoom({
             {seat.host && <HostDock state={state} players={players} send={send} />}
           </div>
         </aside>
+        )}
 
         <div className="draft__main">
           <section className="draft__section">
@@ -367,8 +382,16 @@ function LastSale({ state, players }: { state: DraftState; players: Players }) {
  * Leave, in red, behind a confirmation: leaving pauses the draft for
  * everyone, and getting back in takes the passcode again.
  */
-function LeaveButton({ host, onLeave }: { host: boolean; onLeave: () => void }) {
+function LeaveButton({ host, spectator = false, onLeave }: { host: boolean; spectator?: boolean; onLeave: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  // A spectator leaving pauses nothing, so there is nothing to confirm.
+  if (spectator) {
+    return (
+      <button type="button" className="btn btn--sm draft__leave" onClick={onLeave}>
+        Leave
+      </button>
+    )
+  }
   return (
     <>
       <button type="button" className="btn btn--sm draft__leave" onClick={() => dialog.current?.showModal()}>
@@ -584,8 +607,8 @@ function BidControls({
 }) {
   const auction = state.status === 'bidding' ? state.auction : null
   const lowest = auction ? auction.amount + 1 : 1
-  // How much the Bid button raises by. It stays a raise, so it follows the
-  // price as others bid.
+  // How much over the current price the BID button bids. It stays a raise,
+  // so the amount shown follows the price as others bid.
   const [raise, setRaise] = useState(1)
   const setsOpening = myTurn && !auction
 
@@ -625,73 +648,53 @@ function BidControls({
           if (canBid) bid(target)
         }}
       >
-        <div className="bid__quick">
-          {[1, 5, 10].map((step) => {
-            const amount = auction ? auction.amount + step : null
-            return (
-              <button
-                key={step}
-                type="button"
-                className="btn bid__btn"
-                disabled={!canBid || amount === null || amount > team.maxBid}
-                onClick={() => amount !== null && bid(amount)}
-              >
-                <span className="bid__step">+${step}</span>
-                <span className="bid__to">{amount === null ? '–' : `$${amount}`}</span>
-              </button>
-            )
-          })}
-        </div>
-        <div className="bid__custom">
-          <button
-            type="button"
-            className="bid__arrow"
-            aria-label="Down $1"
-            onClick={() => setValue(clamp(shown - 1))}
-            disabled={boxOff || shown <= 1}
+        {/* -5 -1 [amount] +1 +5. The amount is only set with the steps,
+            never typed. It is the price BID bids (the opening bid on your
+            turn to put a player up). */}
+        <div className="bid__row">
+          {[-5, -1].map((step) => (
+            <button
+              key={step}
+              type="button"
+              className="bid__step bid__step--down"
+              aria-label={`$${-step} less`}
+              onClick={() => setValue(clamp(shown + step))}
+              disabled={boxOff || shown <= 1}
+            >
+              −{-step}
+            </button>
+          ))}
+          <output
+            className={`bid__amount${boxOff || (!auction && !setsOpening) ? ' is-off' : ''}`}
+            aria-live="polite"
+            aria-label={setsOpening ? 'Opening bid' : 'Your bid'}
           >
-            <Chevron />
-          </button>
-          <input
-            className="bid__input"
-            type="number"
-            inputMode="numeric"
-            aria-label={setsOpening ? 'Opening bid' : 'Raise by'}
-            min={1}
-            max={max}
-            value={shown}
-            disabled={boxOff}
-            onChange={(event) => setValue(clamp(Number(event.target.value)))}
-          />
-          <button
-            type="button"
-            className="bid__arrow"
-            aria-label="Up $1"
-            onClick={() => setValue(clamp(shown + 1))}
-            disabled={boxOff || shown >= max}
-          >
-            <Chevron up />
-          </button>
-          <button type="submit" className="btn bid__go" disabled={!canBid}>
-            {locked ? `Wait ${Math.ceil(lockLeft / 1000)}s` : `Bid $${Math.max(target, lowest)}`}
-          </button>
+            {auction || setsOpening ? `$${Math.max(target, lowest)}` : '$–'}
+          </output>
+          {[1, 5].map((step) => (
+            <button
+              key={step}
+              type="button"
+              className="bid__step"
+              aria-label={`$${step} more`}
+              onClick={() => setValue(clamp(shown + step))}
+              disabled={boxOff || shown >= max}
+            >
+              +{step}
+            </button>
+          ))}
         </div>
+        <button type="submit" className="btn bid__go" disabled={!canBid}>
+          BID
+          {locked && <span className="bid__wait">opens in {Math.ceil(lockLeft / 1000)}s</span>}
+        </button>
       </form>
-      {/* Lined up with the row above: max bid under the raise box, money
-          left under the Bid button. */}
+      {/* Under BID, centred: your max bid, then money left in gold. */}
       <p className="bid__money">
         <span className="bid__max">max bid ${team.maxBid}</span>
         <span className="bid__left">${team.money} left</span>
       </p>
     </div>
-  )
-}
-
-function Chevron({ up = false }: { up?: boolean }) {
-  return (
-    <svg width={16} height={16} viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
-      <path d={up ? 'M2.5 7.5 6 4l3.5 3.5' : 'M2.5 4.5 6 8l3.5-3.5'} strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   )
 }
 

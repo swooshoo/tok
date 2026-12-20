@@ -2,8 +2,9 @@
 //!
 //! A page joins by sending a passcode from `[draft]` in secrets.toml. A
 //! captain's code lets it nominate and bid for that captain's team; the host
-//! code adds the host controls. One page can send both. Until a page has sent
-//! a good code it is told nothing about the draft, so there are no spectators.
+//! code adds the host controls. One page can send both. The spectator code
+//! (optional) only watches. Until a page has sent a good code it is told
+//! nothing about the draft.
 //!
 //! Every change is sent to every page that has joined, and saved to
 //! `TOK_DRAFT_STATE_FILE` (default `draft-state.json`) so a restart can pick
@@ -39,6 +40,8 @@ const WRONG_CODE_DELAY: Duration = Duration::from_millis(800);
 enum Access {
     Host,
     Captain(usize),
+    /// Sees everything a captain does, and can do nothing.
+    Spectator,
 }
 
 pub struct DraftHub {
@@ -87,6 +90,9 @@ impl DraftHub {
                     Ok(())
                 };
                 add(&secrets.host, Access::Host, "the host")?;
+                if let Some(code) = &secrets.spectator {
+                    add(code, Access::Spectator, "spectators")?;
+                }
                 for (captain, code) in &secrets.captains {
                     let team = draft.team_by_captain(captain).ok_or_else(|| {
                         format!("secrets.toml: [draft.captains] has \"{captain}\", who is not a captain in draft.json")
@@ -247,8 +253,11 @@ impl DraftHub {
                     }
                 }
                 Access::Captain(team) => self.seat(who, Some(team)),
+                Access::Spectator => who.spectator = true,
             }
-            return Some(json!({ "type": "joined", "team": who.team, "host": who.host }).to_string());
+            return Some(
+                json!({ "type": "joined", "team": who.team, "host": who.host, "spectator": who.spectator }).to_string(),
+            );
         }
 
         if !who.joined() {
@@ -261,14 +270,18 @@ impl DraftHub {
         // Someone pressing Leave pauses a running draft, so nobody is bid
         // against or timed out while they are away. A dropped connection (a
         // refresh, a phone going to sleep) does not.
+        // A spectator leaving changes nothing.
         if let ClientMessage::Leave = message {
             let reason = match who.team {
                 Some(team) if !who.host => {
-                    format!("{} left the draft. The host can resume once they are back.", draft.teams[team].name)
+                    Some(format!("{} left the draft. The host can resume once they are back.", draft.teams[team].name))
                 }
-                _ => "The host left the draft. It picks up again when they are back.".to_string(),
+                _ if who.host => Some("The host left the draft. It picks up again when they are back.".to_string()),
+                _ => None,
             };
-            if draft.pause_because(now, reason).is_ok() {
+            if let Some(reason) = reason
+                && draft.pause_because(now, reason).is_ok()
+            {
                 self.publish(&draft);
             }
             drop(draft);
@@ -338,11 +351,12 @@ impl LogMessages {
 struct Seat {
     team: Option<usize>,
     host: bool,
+    spectator: bool,
 }
 
 impl Seat {
     fn joined(&self) -> bool {
-        self.host || self.team.is_some()
+        self.host || self.team.is_some() || self.spectator
     }
 }
 

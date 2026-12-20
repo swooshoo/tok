@@ -274,8 +274,10 @@ Roles are Top, Jungle, Mid, Bot (or ADC), Support or Fill. Put
   per other captain, keyed by summoner name. See `secrets.example.toml`.
   Change them, restart the server, and send each captain only their own.
 
-**Who sees what.** Nothing about the draft is sent until a passcode gets in, so
-there are no spectators. A captain's code bids for their team. The host code
+**Who sees what.** Nothing about the draft is sent until a passcode gets in. A
+captain's code bids for their team. The optional spectator code (`spectator`
+in `[draft]`) watches: the page without the auction sidebar, and nothing it
+does changes the draft. The host code
 gives start, pause, resume, call off, undo last sale, reset and download
 results, and bids for the hosting captain's team (`host` in `draft.json`), so
 the host needs only the one code. A separate captain code for the host's team

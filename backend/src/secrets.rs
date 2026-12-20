@@ -28,6 +28,10 @@ pub struct DraftSecrets {
     /// `data/draft.json` (case does not matter).
     #[serde(default)]
     pub captains: HashMap<String, String>,
+    /// Watches the draft without the auction block: no bids, no host
+    /// controls. Optional.
+    #[serde(default)]
+    pub spectator: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

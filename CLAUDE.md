@@ -144,8 +144,8 @@ Built 2026-12-15. README "The live draft" has the rules and the Render steps.
   `routes/draft.rs` for the WebSocket at `/api/draft/ws`); the page only shows
   state and sends clicks. Reserves are left out, so the pool is the 24
   non-captains.
-- User's choices: captains and host only (no spectators, nothing sent before a
-  passcode); **safe lock** (a bid must fit an open lane, and the server
+- User's choices: captains and host only, nothing sent before a passcode
+  (a spectator code was added on 2026-12-19, see below); **safe lock** (a bid must fit an open lane, and the server
   checks with a bipartite matching that every team can still fill five lanes);
   snake order (first set to lowest-ranked captain first, then on 2026-12-19
   to Alan, Elliot, Preston, Ben, Aaron, Eliot); a missed nomination
@@ -163,8 +163,8 @@ Built 2026-12-15. README "The live draft" has the rules and the Render steps.
 - `data/draft.json`: captains in first-round order (Alan, Elliot, Preston,
   Ben, Aaron, Eliot; the team boards follow it, three across then the next
   row), budgets set by the user on 2026-12-18 (Ben $195,
-  Aaron $205, Elliot $210, Preston $190, Eliot $185, Alan $190), 20 s to
-  nominate, 10 s bid clock.
+  Aaron $205, Elliot $210, Preston $190, Eliot $185, Alan $190), 30 s to
+  nominate (20 s until 2026-12-19), 10 s bid clock.
   Team names are placeholders ("Team Ben").
 - Production: a second Render service with `TOK_MODE=draft` (no admin, no
   data), passcodes as a Secret File, and `VITE_DRAFT_URL` on the static site.
@@ -217,16 +217,21 @@ Built 2026-12-15. README "The live draft" has the rules and the Render steps.
   still be set. A paused auction shows its time plus the 3 s it will
   resume with. `useCountdown` ticks all the time, so it never measures a
   new deadline from a stale time.
-- Bid controls (2026-12-19, from a mockup the user made): three big
-  quick raises in royal indigo (`--raise`, from the page's purple glow;
-  "+$1" large with the price it bids under it), then a row of a down arrow,
-  a raise box, an up arrow and a green Bid button (`--bid`, the win green;
-  "Bid $30" = current price + the raise). Under it, on the same columns:
-  "max bid $X" (muted, under the box) and "$X left" (gold, centered under
-  Bid). The Opening bid row was removed: on your turn to put a player up,
-  before anyone is on the block, the box holds the opening bid that Bet
-  uses. The hint line under the row was removed; why you can't bid is the
-  row's hover tooltip.
+- Bid controls (2026-12-19, user's request, replacing the three quick
+  raises and the arrows-and-box row): one row of -5, -1, the bid amount,
+  +1, +5 (plus steps in royal indigo `--raise`, minus steps quieter), then
+  one long green BID button (`--bid`) the width of the block. The amount
+  cannot be typed, only stepped; it is the price BID sends (current price
+  + a kept raise, so it follows the price as others bid). During the 3 s
+  lock BID is greyed with "opens in Ns". Under it, centred: "max bid $X"
+  (muted) and "$X left" (gold). On your turn to put a player up, before
+  anyone is on the block, the amount is the opening bid that Bet uses.
+  Why you can't bid is the row's hover tooltip.
+- **Spectator code** (2026-12-19, user's request): `spectator` in `[draft]`
+  of secrets.toml (local test value `tok-spectator`) joins view-only: the
+  same page without the sidebar (one column, "Spectating" and a Leave that
+  asks nothing in "The Draft" header), the captains' log, no bot controls,
+  and leaving never pauses. Render's secret file needs the line added.
 - **Lanes captains arrange** (2026-12-19, user's design): each team has
   five saved lane slots on the server (`Draft::slots`, in the snapshot as
   `lanes` by captain; an older backup without them gets the old best-fit

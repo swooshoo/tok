@@ -104,11 +104,13 @@ export interface Seat {
   /** The team this page bids for, if a captain's code was entered. */
   team: number | null
   host: boolean
+  /** Joined with the spectator code: sees the draft, does nothing. */
+  spectator: boolean
 }
 
 type ServerMessage =
   | { type: 'state'; serverNow: number; state: DraftState }
-  | { type: 'joined'; team: number | null; host: boolean }
+  | { type: 'joined'; team: number | null; host: boolean; spectator?: boolean }
   | { type: 'refused'; message: string }
   | { type: 'error'; message: string }
   | ({ type: 'log' } & DraftLog)
@@ -162,7 +164,7 @@ export interface Notice {
 
 export function useDraft() {
   const [connection, setConnection] = useState<Connection>('connecting')
-  const [seat, setSeat] = useState<Seat>({ team: null, host: false })
+  const [seat, setSeat] = useState<Seat>({ team: null, host: false, spectator: false })
   const [state, setState] = useState<DraftState | null>(null)
   const [log, setLog] = useState<DraftLog | null>(null)
   /** Add to Date.now() to get the server's time. */
@@ -189,7 +191,7 @@ export function useDraft() {
       ws.onopen = () => {
         attempts = 0
         setConnection('open')
-        setSeat({ team: null, host: false })
+        setSeat({ team: null, host: false, spectator: false })
         setLog(null)
         const codes = savedCodes()
         setRejoining(codes.length > 0)
@@ -207,7 +209,7 @@ export function useDraft() {
           case 'joined': {
             const code = pending.current.shift()
             if (code) saveCodes([...savedCodes(), code])
-            setSeat({ team: message.team, host: message.host })
+            setSeat({ team: message.team, host: message.host, spectator: message.spectator ?? false })
             setRefusal(null)
             setRejoining(pending.current.length > 0)
             break
@@ -269,11 +271,11 @@ export function useDraft() {
     saveCodes([])
     setState(null)
     setLog(null)
-    setSeat({ team: null, host: false })
+    setSeat({ team: null, host: false, spectator: false })
     socket.current?.close()
   }, [])
 
-  const joined = seat.host || seat.team !== null
+  const joined = seat.host || seat.team !== null || seat.spectator
   return { connection, seat, joined, rejoining, state, log, offset, refusal, notice, send, join, leave }
 }
 
