@@ -163,6 +163,12 @@ function DraftRoom({
   }, [seat.host, state.snapshot])
 
   const myTurn = state.status === 'nominating' && seat.team !== null && state.nominator === seat.team
+  // Open or folded, remembered in this browser.
+  const [logOpen, setLogOpen] = useState(() => localStorage.getItem(LOG_KEY) !== 'folded')
+  const toggleLog = () => {
+    localStorage.setItem(LOG_KEY, logOpen ? 'folded' : 'open')
+    setLogOpen(!logOpen)
+  }
   const sideBody = useRef<HTMLDivElement>(null)
   useFitToScreen(sideBody, seat.host)
 
@@ -178,12 +184,20 @@ function DraftRoom({
           <h1 className="page__title">The Draft</h1>
         </header>
 
-        {/* What is happening now, and for the host the log of every move
-            beside it. */}
-        <div className={`draft__overview${seat.host ? ' draft__overview--log' : ''}`}>
+        {/* What is happening now, and the log of every move beside it. The
+            log folds down to one line under the status. */}
+        <div className={`draft__overview${logOpen ? ' draft__overview--log' : ''}`}>
           <div className="draft__overview-grid">
             <DraftStatus state={state} seat={seat} players={players} />
-            {seat.host && <DraftLogPanel log={log} state={state} seat={seat} offset={offset} send={send} />}
+            <DraftLogPanel
+              log={log}
+              state={state}
+              seat={seat}
+              offset={offset}
+              send={send}
+              open={logOpen}
+              onToggle={toggleLog}
+            />
           </div>
         </div>
 
@@ -685,6 +699,7 @@ function Chevron({ up = false }: { up?: boolean }) {
 
 /** Remembers whether the host left the controls folded or open. */
 const DOCK_KEY = 'tok-draft-host-dock'
+const LOG_KEY = 'tok-draft-log'
 
 const STATUS_LABELS: Record<DraftState['status'], string> = {
   waiting: 'Not started',
@@ -730,9 +745,10 @@ function HostDock({ state, players, send }: { state: DraftState; players: Player
 }
 
 /**
- * Every move as it happens, for the host only, beside the status strip: who
- * put whom up, each raise, each sale, and the pauses. On a test server it also has the switch for the
- * bots, which play for every captain who is not here.
+ * Every move as it happens, beside the status strip: who put whom up, each
+ * raise, each sale, and the pauses. Everyone sees it, and can fold it down to
+ * one line with the latest move. The host's also has the switch for the
+ * bots, which play for every captain who is not here; captains never see it.
  */
 function DraftLogPanel({
   log,
@@ -740,24 +756,29 @@ function DraftLogPanel({
   seat,
   offset,
   send,
+  open,
+  onToggle,
 }: {
   log: DraftLog | null
   state: DraftState
   seat: Seat
   offset: number
   send: Send
+  open: boolean
+  onToggle: () => void
 }) {
   const list = useRef<HTMLOListElement>(null)
   // Follows new lines unless the host has scrolled up to read older ones.
   const following = useRef(true)
   const lines = log?.lines ?? []
-  const bots = log?.bots
+  const bots = seat.host && log?.bots.available ? log.bots : null
+  const latest = lines.at(-1)
   const myTeam = seat.team === null ? null : state.teams[seat.team]
 
   useLayoutEffect(() => {
     const element = list.current
     if (element && following.current) element.scrollTop = element.scrollHeight
-  }, [log])
+  }, [log, open])
 
   // The box changes height as the sidebar fits itself to the screen; keep the
   // newest line in view when it does.
@@ -774,11 +795,43 @@ function DraftLogPanel({
   const setBots = (on: boolean, mine: boolean) => send({ type: 'bots', on, mine })
   const botTeams = bots?.teams.map((team) => state.teams[team]) ?? []
 
+  const toggle = (
+    <button
+      type="button"
+      className="draft-log__toggle"
+      aria-expanded={open}
+      aria-controls="draft-log-lines"
+      title={open ? 'Minimize the log' : 'Open the log'}
+      onClick={onToggle}
+    >
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden>
+        {open ? (
+          <path d="M4 8h8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        ) : (
+          <path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        )}
+      </svg>
+      <span className="sr-only">{open ? 'Minimize the draft log' : 'Open the draft log'}</span>
+    </button>
+  )
+
+  if (!open) {
+    return (
+      <section className="draft-log draft-log--folded card" aria-label="Draft log">
+        <h2 className="draft-log__title">Draft log</h2>
+        <ol className="draft-log__latest" aria-live="polite">
+          {latest ? <LogEntry line={latest} state={state} offset={offset} /> : <li className="draft-log__empty">No moves yet.</li>}
+        </ol>
+        {toggle}
+      </section>
+    )
+  }
+
   return (
     <section className="draft-log card" aria-label="Draft log">
       <header className="draft-log__head">
         <h2 className="draft-log__title">Draft log</h2>
-        {bots?.available && (
+        {bots && (
           <div className="draft-log__bots">
             {myTeam && (
               <label className="draft-log__mine" title={`Let the bots draft for ${myTeam.name} too`}>
@@ -796,8 +849,9 @@ function DraftLogPanel({
             </button>
           </div>
         )}
+        {toggle}
       </header>
-      {bots?.available && (
+      {bots && (
         <p className="draft-log__playing" title={botTeams.map((team) => team.name).join(', ')}>
           {botTeams.length === 0 ? (
             'Every captain is here, so the bots have no team to play.'
@@ -816,6 +870,7 @@ function DraftLogPanel({
       )}
       <ol
         ref={list}
+        id="draft-log-lines"
         className="draft-log__lines"
         onScroll={(event) => {
           const element = event.currentTarget

@@ -247,7 +247,7 @@ Built 2026-12-15. README "The live draft" has the rules and the Render steps.
   row). The move shows at once and the server's next lineup takes over.
   A red warning triangle (`Danger`) after the name marks a lane that is not
   the player's main or secondary (Fill fits anything), on every board.
-- Host log (2026-12-19, user's request): the **draft log**
+- Draft log (2026-12-19, user's request): the **draft log**
   (`DraftLogPanel`), at first under the auction block, now sits beside the
   status strip in the main column (under it where the column is under
   820px), 240px tall: each nomination, raise, sale and pause
@@ -257,9 +257,14 @@ Built 2026-12-15. README "The live draft" has the rules and the Render steps.
   gold and a single space: "$8 raised by Team X", "$5 <player> put up by
   Team X", "$104 <player> bought by Team X" (the price is `amount` on the
   log line). Every line starts at the same place and wraps under its start
-  (a separate price column was tried and left a gap). The user plans to show
-  this log to captains later, without the bot controls. The server keeps it (`Draft::note`, last 300 lines, not
-  saved) and sends it on a separate channel to host pages only. At the
+  (a separate price column was tried and left a gap). Every captain sees
+  it (2026-12-19, user's request) as a minimisable window: a button at the
+  right of its header folds it to one bar under the status strip with the
+  latest move (status then takes the full width), remembered in
+  `tok-draft-log`. The server keeps it (`Draft::note`, last 300 lines, not
+  saved) and sends it on a separate channel (`LogMessages`): host pages get
+  the bot switch, captains get the lines without the bots' own lines and
+  no switch. At the
   bottom of the host's sidebar, the host controls are a **fold-down block** (`HostDock`, header
   "Host controls" with the status, open/folded remembered in
   `tok-draft-host-dock`) stuck to the bottom of the sidebar; below 1100px
@@ -269,9 +274,10 @@ Built 2026-12-15. README "The live draft" has the rules and the Render steps.
   auction and team don't fit. Every sidebar's auction block is the tight
   version (clock beside the price, smaller gaps), to leave room for the
   team; a captain's sidebar fits in a 950px-tall window.
-- **Test bots** (2026-12-19, user's request to simulate drafts as host):
-  `backend/src/draft/bots.rs`, on only in debug builds or with
-  `TOK_DRAFT_BOTS=1` (so not on Render). "Run bots" in the log; they play
+- **Bot captains** (2026-12-19, user's request to simulate drafts as host):
+  `backend/src/draft/bots.rs`. At first only in debug builds; since the
+  user asked to have them back on the live draft, every server has them
+  unless `TOK_DRAFT_BOTS=0`. "Run bots" in the host's log; they play
   every team with no connected page, plus the host's team if "Bot my team"
   is ticked. They value players by rank weight x money per open spot x a
   fixed per-team taste, nominate from their top five after 1-3 s, and

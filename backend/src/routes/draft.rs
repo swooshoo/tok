@@ -7,8 +7,9 @@
 //!
 //! Every change is sent to every page that has joined, and saved to
 //! `TOK_DRAFT_STATE_FILE` (default `draft-state.json`) so a restart can pick
-//! up where it left off. The host's pages also get the draft log, and on a
-//! test server the switch for the bots ([`crate::draft::Bots`]).
+//! up where it left off. Every page also gets the draft log; the host's
+//! pages get it with the switch for the bots ([`crate::draft::Bots`]), which
+//! captains never see.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -24,7 +25,7 @@ use serde::Deserialize;
 use serde_json::json;
 use tokio::sync::watch;
 
-use crate::draft::{Bots, Draft, Snapshot};
+use crate::draft::{Bots, Draft, LogKind, Snapshot};
 use crate::secrets::DraftSecrets;
 
 /// How often the clocks are checked.
@@ -49,9 +50,11 @@ pub struct DraftHub {
     unconfigured: Option<String>,
     /// The latest state as JSON, for every page that has joined.
     state: watch::Sender<Arc<str>>,
-    /// The draft log and the bots' switch as JSON, for the host's pages only.
-    log: watch::Sender<Arc<str>>,
-    /// Stand-in captains, on a test server only. Locked after `draft`.
+    /// The draft log as JSON: with the bots' switch for the host's pages,
+    /// and without it (or the bots' own lines) for captains.
+    log: watch::Sender<LogMessages>,
+    /// Stand-in captains for teams nobody is drafting for, unless
+    /// `TOK_DRAFT_BOTS=0`. Locked after `draft`.
     bots: Option<Mutex<Bots>>,
     /// How many open pages draft for each team. Locked after `draft`.
     present: Mutex<Vec<usize>>,
@@ -121,13 +124,13 @@ impl DraftHub {
             }
         }
 
-        // Bots are for trying the draft out: a debug build (`cargo run`) has
-        // them, a release build (Render) only with TOK_DRAFT_BOTS=1.
-        let bots_allowed = cfg!(debug_assertions) || std::env::var("TOK_DRAFT_BOTS").is_ok_and(|value| value == "1");
+        // Bots stand in for captains who are not here, when the host turns
+        // them on. TOK_DRAFT_BOTS=0 takes the switch away.
+        let bots_allowed = std::env::var("TOK_DRAFT_BOTS").map_or(true, |value| value.trim() != "0");
         let bots = bots_allowed.then(|| Mutex::new(Bots::new(now_ms())));
 
         let (state, _) = watch::channel(Arc::from(draft.view().to_string()));
-        let (log, _) = watch::channel(Arc::from(""));
+        let (log, _) = watch::channel(LogMessages { host: Arc::from(""), captain: Arc::from("") });
         let host_team = draft.host_team;
         let present = Mutex::new(vec![0; draft.teams.len()]);
         let hub = Arc::new(Self {
@@ -175,7 +178,7 @@ impl DraftHub {
         }
     }
 
-    /// Sends the log and the bots' switch to the host's pages.
+    /// Sends the log to every page: the host's with the bots' switch.
     fn publish_log(&self, draft: &Draft) {
         let bots = self.bots.as_ref().map(|bots| {
             let bots = bots.lock().expect("bots lock");
@@ -183,12 +186,18 @@ impl DraftHub {
             let teams: Vec<usize> = (0..playing.len()).filter(|&team| playing[team]).collect();
             json!({ "available": true, "on": bots.on, "mine": bots.mine, "teams": teams })
         });
-        let message = json!({
+        let off = json!({ "available": false, "on": false, "mine": false, "teams": [] });
+        let host = json!({
             "type": "log",
             "lines": draft.log(),
-            "bots": bots.unwrap_or_else(|| json!({ "available": false, "on": false, "mine": false, "teams": [] })),
+            "bots": bots.unwrap_or_else(|| off.clone()),
         });
-        self.log.send_replace(Arc::from(message.to_string()));
+        let lines: Vec<_> = draft.log().iter().filter(|line| !matches!(line.kind, LogKind::Bots)).collect();
+        let captain = json!({ "type": "log", "lines": lines, "bots": off });
+        self.log.send_replace(LogMessages {
+            host: Arc::from(host.to_string()),
+            captain: Arc::from(captain.to_string()),
+        });
     }
 
     /// The teams the bots play: every team nobody is drafting for, and the
@@ -311,6 +320,19 @@ impl DraftHub {
     }
 }
 
+/// The log as the host sees it, and as captains do.
+#[derive(Debug, Clone)]
+struct LogMessages {
+    host: Arc<str>,
+    captain: Arc<str>,
+}
+
+impl LogMessages {
+    fn for_seat(&self, who: &Seat) -> String {
+        if who.host { self.host.to_string() } else { self.captain.to_string() }
+    }
+}
+
 /// What one open page is allowed to do.
 #[derive(Debug, Default)]
 struct Seat {
@@ -405,13 +427,13 @@ async fn serve(mut socket: WebSocket, hub: Arc<DraftHub>) {
                 };
                 let (had_joined, was_host) = (who.joined(), who.host);
                 let mut replies: Vec<String> = hub.handle(&mut who, text.as_str()).await.into_iter().collect();
-                // Someone who just joined gets the draft straight away, and
-                // the host gets the log.
+                // Someone who just joined gets the draft and the log straight
+                // away (the host's log, with the bots' switch, if they host).
                 if !had_joined && who.joined() {
                     replies.push(state_message(&updates.borrow_and_update()));
                 }
-                if !was_host && who.host {
-                    replies.push(logs.borrow_and_update().to_string());
+                if who.joined() && (!had_joined || (!was_host && who.host)) {
+                    replies.push(logs.borrow_and_update().for_seat(&who));
                 }
                 replies
             }
@@ -420,7 +442,7 @@ async fn serve(mut socket: WebSocket, hub: Arc<DraftHub>) {
                     break;
                 }
                 let log = logs.borrow_and_update().clone();
-                if who.host { vec![log.to_string()] } else { Vec::new() }
+                if who.joined() { vec![log.for_seat(&who)] } else { Vec::new() }
             }
             changed = updates.changed() => {
                 if changed.is_err() {
