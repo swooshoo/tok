@@ -21,6 +21,14 @@
   --accent-bright: #f2d793;
   --accent-deep: #9a7c2e;
   --accent-wash: rgba(217, 180, 90, 0.1);
+  /* Royal indigo, from the purple glow behind the page: the quick raises. */
+  --raise: #7d74e4;
+  --raise-bright: #a39cf5;
+  --raise-deep: #4c43a8;
+  /* The Bid button: the same green as a win. */
+  --bid: #4fc98a;
+  --bid-bright: #7fe0ad;
+  --bid-deep: #2b8a5a;
 
   /* Status roles. Declared as full sets so a theme can retune them. */
   --live-border: rgba(239, 93, 80, 0.45);
@@ -929,14 +937,101 @@ button {
   border-color: var(--border-strong);
 }
 
-/* Wide enough for its longest label, so it stays put as it cycles. */
-.sort-btn {
-  min-width: 108px;
-  cursor: pointer;
+/* Sort switch (Rank | Name). The gold pill flows to the chosen side: its
+   leading edge sets off first and the trailing edge catches up, so it
+   stretches like a drop of liquid, and it squashes a little on the way. */
+.sort-switch {
+  position: relative;
+  isolation: isolate;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  flex: none;
+  width: 168px;
+  height: 44px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-2);
 }
 
-.sort-btn:focus-visible {
-  border-radius: var(--radius);
+.sort-switch__pill {
+  position: absolute;
+  z-index: -1;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  right: 50%;
+  border-radius: 999px;
+  /* The flat gold of the role icons, not the brighter title gold. */
+  background: var(--accent);
+  box-shadow: 0 0 12px rgba(217, 180, 90, 0.18);
+  transition:
+    left 0.34s cubic-bezier(0.6, 0, 0.3, 1),
+    right 0.34s cubic-bezier(0.6, 0, 0.3, 1) 0.11s;
+}
+
+.sort-switch.is-flipped .sort-switch__pill {
+  animation: sortSquashA 0.45s ease;
+}
+
+.sort-switch[data-value='name'] .sort-switch__pill {
+  left: 50%;
+  right: 4px;
+  transition:
+    right 0.34s cubic-bezier(0.6, 0, 0.3, 1),
+    left 0.34s cubic-bezier(0.6, 0, 0.3, 1) 0.11s;
+}
+
+.sort-switch.is-flipped[data-value='name'] .sort-switch__pill {
+  animation-name: sortSquashB;
+}
+
+/* Two names for one animation, so it plays again on every flip. */
+@keyframes sortSquashA {
+  40% { transform: scaleY(0.8); }
+  75% { transform: scaleY(1.06); }
+}
+
+@keyframes sortSquashB {
+  40% { transform: scaleY(0.8); }
+  75% { transform: scaleY(1.06); }
+}
+
+.sort-switch__option {
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.2s ease 0.1s;
+}
+
+.sort-switch__option:hover {
+  color: var(--text);
+}
+
+.sort-switch__option[aria-checked='true'] {
+  color: #1c1608;
+  font-weight: 700;
+}
+
+.sort-switch__option:focus-visible {
+  outline: 2px solid var(--accent-bright);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sort-switch .sort-switch__pill,
+  .sort-switch[data-value='name'] .sort-switch__pill {
+    transition: none;
+  }
+
+  .sort-switch.is-flipped .sort-switch__pill {
+    animation: none;
+  }
 }
 
 /* On the Rosters page a team is framed in its own colour. */
@@ -2254,7 +2349,7 @@ button {
     grid-row: 1;
   }
 
-  .draft-status {
+  .draft__overview {
     grid-column: 1;
     grid-row: 2;
   }
@@ -2302,10 +2397,9 @@ button {
     font-size: 46px;
   }
 
-  /* The host's sidebar fills the screen's height: the auction, then the
-     log taking whatever room is left, then the host controls, which stick
-     to the bottom of the screen. On a short screen the sidebar scrolls
-     under them. */
+  /* The host's sidebar fills the screen's height: the auction, then their
+     team, then the host controls, which stick to the bottom of the screen.
+     On a short screen the sidebar scrolls under them. */
   .draft__side-body--host {
     display: flex;
     flex-direction: column;
@@ -2313,51 +2407,46 @@ button {
     height: var(--side-fit, calc(100vh - 108px));
   }
 
-  .draft__side-body--host .stage {
+  .draft__side-body--host > * {
     flex: none;
   }
 
-  .draft__side-body--host .draft-log {
-    flex: 1 0 auto;
-    height: 0;
-    min-height: 180px;
-  }
-
-  /* The host's auction block is tighter, to leave room for the log: the
-     clock sits beside the price, and everything is a little closer. */
-  .draft__side-body--host .stage {
+  /* The auction block in the sidebar is tight, to leave room for the
+     captain's team under it: the clock sits beside the price, and
+     everything is a little closer. */
+  .draft__side-body .stage {
     gap: 10px;
     padding: 14px;
   }
 
-  .draft__side-body--host .stage__panel {
+  .draft__side-body .stage__panel {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 120px;
     align-items: center;
     gap: 8px 14px;
   }
 
-  .draft__side-body--host .stage__panel > * {
+  .draft__side-body .stage__panel > * {
     grid-column: 1 / -1;
   }
 
-  .draft__side-body--host .stage__panel > .stage__bid {
+  .draft__side-body .stage__panel > .stage__bid {
     grid-column: 1;
     flex-wrap: nowrap;
     gap: 10px;
     min-width: 0;
   }
 
-  .draft__side-body--host .stage__panel > .clock {
+  .draft__side-body .stage__panel > .clock {
     grid-column: 2;
     gap: 10px;
   }
 
-  .draft__side-body--host .stage__amount {
+  .draft__side-body .stage__amount {
     font-size: 40px;
   }
 
-  .draft__side-body--host .stage__leader {
+  .draft__side-body .stage__leader {
     min-width: 0;
     overflow: hidden;
     padding: 4px 10px;
@@ -2366,29 +2455,29 @@ button {
     text-overflow: ellipsis;
   }
 
-  .draft__side-body--host .clock__seconds {
+  .draft__side-body .clock__seconds {
     font-size: 26px;
   }
 
-  .draft__side-body--host .bid {
+  .draft__side-body .bid {
     gap: 8px;
   }
 
-  .draft__side-body--host .bid__btn {
-    padding: 8px 14px;
-    font-size: 16px;
+  .draft__side-body .bid__btn {
+    padding: 8px 4px;
   }
 
-  .draft__side-body--host .bid__note {
-    min-height: 32px;
-    padding: 4px 12px;
-    font-size: 13px;
+  .draft__side-body .bid__step {
+    font-size: 20px;
   }
 
-  .draft__side-body--host .stage__next {
+  .draft__side-body .bid__custom {
+    height: 42px;
+  }
+
+  .draft__side-body .stage__next {
     margin-top: 0;
     padding-top: 10px;
-    gap: 4px 12px;
     font-size: 12px;
   }
 
@@ -2396,9 +2485,12 @@ button {
     position: sticky;
     right: auto;
     bottom: 0;
-    flex: none;
     width: auto;
-    margin-top: 12px;
+    margin-top: auto;
+  }
+
+  .draft__side-body--host .draft-team {
+    margin-bottom: 12px;
   }
 }
 
@@ -2413,8 +2505,36 @@ button {
   /* Room for a title and two lines, so the teams below do not move as the
      message changes. */
   min-height: 150px;
-  margin-bottom: 44px;
   padding: 20px 24px;
+}
+
+/* The status strip, and for the host the draft log beside it (under it
+   where the column is narrow). */
+.draft__overview {
+  margin-bottom: 44px;
+  container: draft-overview / inline-size;
+}
+
+.draft__overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+}
+
+@container draft-overview (min-width: 820px) {
+  .draft__overview--log .draft__overview-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* The log keeps one height, so the teams below do not move as it fills. */
+.draft__overview .draft-log {
+  height: 240px;
+  margin-top: 0;
+}
+
+.draft__overview .draft-log__lines {
+  max-height: none;
 }
 
 .draft-status__text {
@@ -2519,15 +2639,6 @@ button {
   font-weight: 700;
 }
 
-.stage__opening {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  font-size: 13px;
-}
-
-.stage__opening label,
 .stage__next-label {
   font-size: 11px;
   font-weight: 600;
@@ -2536,11 +2647,16 @@ button {
   color: var(--text-muted);
 }
 
+.stage__next-label {
+  flex: none;
+  margin-right: 4px;
+  white-space: nowrap;
+}
+
 .stage__next {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 14px;
+  gap: 8px;
   margin: 4px 0 0;
   padding-top: 14px;
   border-top: 1px solid var(--border);
@@ -2548,17 +2664,21 @@ button {
   color: var(--text-muted);
 }
 
-.stage__next-team {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
+/* One row of dots to the block's edge: the ones that don't fit wrap onto a
+   hidden second row, so no dot is cut in half. */
+.stage__next-dots {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  height: 12px;
+  overflow: hidden;
 }
 
-.stage__next-team::before {
-  content: '';
-  width: 8px;
-  height: 8px;
+.stage__next-team {
+  flex: none;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   background: var(--team-color);
 }
@@ -2575,19 +2695,6 @@ button {
   background: transparent;
   color: var(--text-dim);
   font-weight: 600;
-}
-
-.stage__opening.is-off label,
-.stage__opening.is-off .muted {
-  color: var(--text-dim);
-}
-
-.stepper.is-off {
-  opacity: 0.5;
-}
-
-.stepper input:disabled {
-  color: var(--text-dim);
 }
 
 /* The blank card that holds the player's place. */
@@ -2658,12 +2765,35 @@ button {
   gap: 10px;
 }
 
-.bid__quick,
-.bid__custom {
+.bid__form {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: 10px;
+}
+
+/* Three big quick raises: the step large, the price it bids under it. */
+.bid__quick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bid__btn {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 12px 4px;
+  border-color: var(--raise-deep);
+  background: linear-gradient(180deg, var(--raise-bright), var(--raise));
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 2px rgba(20, 12, 60, 0.45);
+}
+
+.bid__btn:hover:not(:disabled) {
+  border-color: var(--raise);
+  background: linear-gradient(180deg, #bcb6fa, var(--raise-bright));
 }
 
 .bid__btn:disabled {
@@ -2671,74 +2801,117 @@ button {
   filter: grayscale(0.6);
 }
 
-.bid__btn {
-  min-width: 88px;
-  padding: 12px 18px;
-  font-size: 17px;
-  font-variant-numeric: tabular-nums;
+.bid__step {
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.1;
 }
 
-/* Always there, so the block keeps its shape: why you cannot bid, or a hint. */
-.bid__note {
-  display: flex;
-  align-items: center;
-  min-height: 38px;
-  margin: 0;
-  padding: 6px 13px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border-strong);
-  background: var(--surface-2);
+.bid__to {
   font-size: 14px;
-  color: var(--text-muted);
+  font-weight: 600;
+  opacity: 0.8;
 }
 
-.bid__max {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
+/* Down, the raise box, up, then its Bid button. */
+.bid__custom {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px minmax(0, 1.9fr);
+  gap: 8px;
+  height: 48px;
 }
 
-.stepper {
-  display: inline-flex;
-  align-items: stretch;
-  border: 1px solid var(--border-strong);
+.bid__arrow {
+  display: grid;
+  place-items: center;
+  padding: 0;
   border-radius: var(--radius);
-  background: var(--bg-deep);
-  overflow: hidden;
-}
-
-.stepper button {
-  width: 36px;
-  border: 0;
+  border: 1px solid var(--border-strong);
   background: var(--surface-2);
   color: var(--text);
-  font-size: 18px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
-.stepper button:disabled {
+.bid__arrow:hover:not(:disabled) {
+  border-color: var(--accent-deep);
+  background: var(--surface-3);
+}
+
+.bid__arrow:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
 
-.stepper input[type='number'] {
-  width: 64px;
-  padding: 8px 4px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+.bid__input[type='number'] {
+  width: 100%;
+  height: 100%;
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-deep);
   text-align: center;
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   appearance: textfield;
   -moz-appearance: textfield;
 }
 
-.stepper input::-webkit-inner-spin-button,
-.stepper input::-webkit-outer-spin-button {
+.bid__input:disabled {
+  color: var(--text-dim);
+  opacity: 0.6;
+}
+
+.bid__input::-webkit-inner-spin-button,
+.bid__input::-webkit-outer-spin-button {
   margin: 0;
   appearance: none;
+}
+
+/* Green: the one to press after setting a raise. */
+.bid__go {
+  padding: 0 8px;
+  border-color: var(--bid-deep);
+  background: linear-gradient(180deg, var(--bid-bright), var(--bid));
+  color: #062a17;
+  font-size: 16px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bid__go:hover:not(:disabled) {
+  border-color: var(--bid);
+  background: linear-gradient(180deg, #a3ecc5, var(--bid-bright));
+}
+
+.bid__go:disabled {
+  opacity: 0.3;
+  filter: grayscale(0.6);
+}
+
+/* The same columns as the raise row, so each figure sits under its control. */
+.bid__money {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px minmax(0, 1.9fr);
+  gap: 8px;
+  margin: -2px 0 0;
+  font-size: 13px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.bid__max {
+  grid-column: 1 / 4;
+  color: var(--text-muted);
+}
+
+.bid__left {
+  grid-column: 4;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--accent);
 }
 
 /* --- host --- */
@@ -2938,14 +3111,19 @@ button {
   scrollbar-width: thin;
 }
 
-.draft__side-body--host .draft-log__lines {
-  max-height: none;
-}
-
+/* Time, then what happened, every line starting at the same place; a price
+   leads its line inline, and wrapped text lines up under the start. */
 .draft-log__line {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 10px;
+}
+
+.draft-log__amount {
+  font-weight: 800;
+  color: var(--accent-bright);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
 }
 
 .draft-log__time {
@@ -3079,10 +3257,11 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-.draft-team__max {
+/* "left", in gold, right-aligned under the money. */
+.draft-team__left {
   font-size: 12px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--accent);
 }
 
 .draft-team__lanes li {
@@ -3099,33 +3278,108 @@ button {
   opacity: 0.35;
 }
 
-.draft-team__price {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
 /* Every lane row is the same height, filled or open. */
 .draft-team__lanes li {
   min-height: 50px;
 }
 
-/* A drafted player: a faint glow of their rank's colour from the emblem. */
+/* What sits beside the lane icon: the player, or "Open". It is what moves
+   when a captain drags players between lanes; the lane icon stays put. */
+.draft-team__who {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin: -5px -8px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+/* A drafted player: a faint glow of their rank's colour from the emblem
+   (on the right, before the role icons), across the whole row. While
+   players are being dragged the glow goes with each player instead. */
 .draft-team__filled {
   background: radial-gradient(
-    circle at 60px 50%,
+    circle at calc(100% - 132px) 50%,
     color-mix(in srgb, var(--rank-color) 20%, transparent) 0,
     color-mix(in srgb, var(--rank-color) 7%, transparent) 90px,
     transparent 220px
   );
 }
 
+.draft-team__lanes.is-sorting .draft-team__filled {
+  background: none;
+}
+
+.draft-team__lanes.is-sorting .draft-team__filled .draft-team__who {
+  background-image: radial-gradient(
+    circle at calc(100% - 122px) 50%,
+    color-mix(in srgb, var(--rank-color) 20%, transparent) 0,
+    color-mix(in srgb, var(--rank-color) 7%, transparent) 90px,
+    transparent 220px
+  );
+}
+
+/* In the captain's own team (the sidebar): grab a player to move them. */
+.draft-team__who.is-draggable {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.draft-team__who.is-draggable:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* The player being dragged lifts off the board and follows the pointer. */
+.draft-team__who.is-dragging {
+  z-index: 2;
+  background-color: var(--surface-2);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--team-color) 70%, transparent),
+    0 12px 28px rgba(0, 0, 0, 0.5);
+  cursor: grabbing;
+}
+
+/* Out of position: a lane the player does not play. */
+.draft-team__danger {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  color: #ff5a4e;
+  filter: drop-shadow(0 0 6px rgba(255, 90, 78, 0.45));
+}
+
+/* The sidebar team lets its "?" note spill out over the rows, so it keeps
+   its rounded corners by rounding the header and last row itself. */
+.draft__side .draft-team {
+  overflow: visible;
+}
+
+.draft__side .draft-team .team__head {
+  border-radius: calc(var(--radius-lg) - 2px) calc(var(--radius-lg) - 2px) 0 0;
+}
+
+.draft__side .draft-team__lanes li:last-child {
+  border-radius: 0 0 calc(var(--radius-lg) - 2px) calc(var(--radius-lg) - 2px);
+}
+
+/* A note that opens below its button. */
+.info--down .info__note {
+  top: calc(100% + 10px);
+  bottom: auto;
+  transform: translateY(-4px);
+}
+
 .draft-team__rank {
   flex-shrink: 0;
   width: 28px;
   height: 28px;
-  margin-left: -4px;
   object-fit: contain;
 }
 
@@ -3136,10 +3390,47 @@ button {
   white-space: nowrap;
 }
 
-.draft-team__tag {
-  margin-left: 6px;
-  font-weight: 400;
-  color: var(--text-muted);
+/* The player's main and secondary roles, both in silver, side by side
+   before the OP.GG button. Each always takes its space, so the icons line
+   up down the team. */
+.draft-team__role {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+
+.draft-team__role .draft-player__fill {
+  width: 16px;
+  height: 16px;
+}
+
+.draft-team__role .role-icon {
+  filter: grayscale(1) brightness(1.7) contrast(0.9);
+}
+
+.draft-team__role .draft-player__fill {
+  color: #c4c9d4;
+}
+
+/* The secondary sits close to the main, as a pair. */
+.draft-team__role--secondary {
+  margin-left: -6px;
+}
+
+/* The captain's own team in the sidebar: the same card, a little tighter. */
+.draft__side .draft-team {
+  margin-top: 12px;
+}
+
+.draft__side .draft-team .team__head {
+  padding: 10px 16px;
+}
+
+.draft__side .draft-team__lanes li {
+  min-height: 44px;
+  padding: 6px 16px;
 }
 
 .opgg-btn.opgg-btn--sm {
@@ -3244,19 +3535,24 @@ button {
   opacity: 0.45;
 }
 
-/* Lane filter: plays a lane that is on only as their secondary role. */
-.pool-card.is-secondary-match {
+/* Lane filter (draft pool and Rosters): plays a lane that is on only as
+   their secondary role. */
+.pool-card.is-secondary-match,
+.draft-player.is-secondary-match {
   opacity: 0.55;
 }
 
 /* Lane filter: plays none of the lanes that are on. */
-.pool-card.is-filtered-out {
+.pool-card.is-filtered-out,
+.draft-player.is-filtered-out {
   opacity: 0.18;
   filter: grayscale(1);
 }
 
 .pool-card.is-secondary-match:hover,
-.pool-card.is-filtered-out:hover {
+.pool-card.is-filtered-out:hover,
+.draft-player.is-secondary-match:hover,
+.draft-player.is-filtered-out:hover {
   opacity: 0.8;
   filter: none;
 }
@@ -3572,10 +3868,6 @@ button {
     width: 40px;
     height: 40px;
   }
-
-  .pool__tools .sort-btn {
-    min-width: 0;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3584,6 +3876,12 @@ button {
   }
 
   .clock__fill {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draft-team__who {
     transition: none;
   }
 }

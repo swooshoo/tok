@@ -23,6 +23,7 @@ export interface DraftTeam {
   /** Player ids, captain first. */
   roster: string[]
   /** One per lane, top to support: who plays it, or null while it is open. */
+  /** Who sits in each lane, top to support, as the captain arranged them. */
   lineup: (string | null)[]
   /** Pool players this team may take without breaking the lane lock. */
   eligible: string[]
@@ -33,6 +34,8 @@ export interface Auction {
   nominator: number
   leader: number
   amount: number
+  /** Server time when bids open again: 3 s after the last raise or the nomination. */
+  opensAt: number
 }
 
 export interface Sale {
@@ -61,6 +64,8 @@ export interface DraftState {
   upcoming: number[]
   nominateSeconds: number
   bidSeconds: number
+  /** No bids for this long after each raise; the bid clock runs after it. */
+  lockSeconds: number
   teams: DraftTeam[]
   players: DraftPlayer[]
   sales: Sale[]
@@ -74,6 +79,8 @@ export interface LogLine {
   /** The team that moved, if a team did. */
   team: number | null
   kind: 'nominate' | 'bid' | 'sold' | 'pause' | 'host' | 'bots' | 'done'
+  /** The price, for a nomination, a raise or a sale. Shown first. */
+  amount: number | null
   text: string
 }
 
@@ -109,6 +116,8 @@ type ServerMessage =
 export type ClientMessage =
   | { type: 'nominate'; player: string; amount: number }
   | { type: 'bid'; amount: number }
+  /** Swap the players in two of your lanes (0 top … 4 support). */
+  | { type: 'move'; from: number; to: number }
   | { type: 'host'; action: 'start' | 'pause' | 'resume' | 'cancel' | 'undo' | 'reset' }
   | { type: 'restore'; snapshot: Snapshot }
   | { type: 'leave' }
@@ -272,11 +281,13 @@ export function useDraft() {
 export function useCountdown(deadline: number | null, offset: number) {
   const [now, setNow] = useState(() => Date.now())
 
+  // Ticks all the time, not only while there is a deadline: a clock that
+  // stopped would measure the next deadline from a stale time for a frame,
+  // and the clock blipped past its total.
   useEffect(() => {
-    if (deadline === null) return
     const timer = window.setInterval(() => setNow(Date.now()), 100)
     return () => window.clearInterval(timer)
-  }, [deadline])
+  }, [])
 
   return deadline === null ? 0 : Math.max(0, deadline - (now + offset))
 }

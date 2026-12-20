@@ -73,6 +73,19 @@ export function UserPlus({ size = 20, className }: IconProps) {
   )
 }
 
+/** A filled warning triangle with a cut-out "!": a player out of position. */
+export function Danger({ size = 16, className }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden focusable={false} className={className}>
+      <path
+        fill="currentColor"
+        fillRule="evenodd"
+        d="M10.3 3.4a2 2 0 0 1 3.4 0l8.4 14.5a2 2 0 0 1-1.7 3H3.6a2 2 0 0 1-1.7-3zM12 8.2a1.3 1.3 0 0 0-1.3 1.4l.4 4.7a.9.9 0 0 0 1.8 0l.4-4.7A1.3 1.3 0 0 0 12 8.2zm0 8.1a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"
+      />
+    </svg>
+  )
+}
+
 /** A filled-in person: links to a player's profile. */
 export function User({ size = 20, className }: IconProps) {
   return (

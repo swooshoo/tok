@@ -14,10 +14,14 @@ new session can pick up where the last one stopped.
   automated UI tests. Changes have been checked by driving headless Chrome over
   the DevTools protocol (load page, hover and click the crown, screenshot at
   1440, 1067, 768 and 390px wide, and measure element positions).
-- `backend/data/*.json` is the live tournament and ships on push. As of
-  2026-12-01 it holds placeholder test data (pro teams like T1 and BLG, with
-  results), pushed on purpose by the user, who will replace it with the real
-  teams.
+- `backend/data/*.json` is the live tournament and ships on push. On
+  2026-12-19 the test data (pro teams like T1 and BLG, with results) was
+  replaced at the user's request: `teams.json` holds the six captain teams
+  (Team Alan, Team Elliot, ... in draft order, draft colours, 0-0, no
+  players), and `bracket.json` is empty (every Swiss match TBD, semifinals
+  "Swiss · 1st" v "Swiss · 4th" and 2nd v 3rd, final "Semifinal 1/2
+  winner"). Until a team is placed, the Result column shows blank slots: a
+  Top 4 card and an "Out" card for the other two, with the tie-break button.
 
 ## Font
 
@@ -107,9 +111,17 @@ one line below it.
   "Players" and "Reserves". All three have the same header and are three cards
   across (two under 960px, one under 720px). The "Rosters" eyebrow, the intro
   blurb and the team and player counts were removed at the user's request.
-- The sort button by "Players" cycles name (the default), rank from low to
-  high, then main role from top to support with fill last. It sorts the
-  reserves too (`PLAYER_SORTS` in `src/players.ts`).
+- The sort switch by "Players" (`SortSwitch`, shared with the draft pool)
+  picks Rank (low to high) or Name (the default here). Sorting by role was
+  removed on 2026-12-19. It is a "liquid" pill in the flat role-icon gold
+  (`--accent`, not the bright title gold, at the user's request): the
+  leading edge moves first and the trailing edge catches up, with a small
+  squash that plays only on a flip. It sorts the reserves too
+  (`PLAYER_SORTS` in `src/players.ts`).
+- Left of the switch are the draft pool's five lane toggles (added
+  2026-12-19, user's request), with the same dimming and ordering (see the
+  Draft pool note). One filter covers Players and Reserves. The component is
+  `components/LaneFilter.tsx`, the logic `src/lanes.ts`.
 - Player cards (`DraftPlayerCard`) reuse the team card's `.team` styles at the
   user's request. The banner has the summoner name, the name, and the peak
   rank's emblem top right with its colour glowing out from it. Main and
@@ -135,7 +147,8 @@ Built 2026-12-15. README "The live draft" has the rules and the Render steps.
 - User's choices: captains and host only (no spectators, nothing sent before a
   passcode); **safe lock** (a bid must fit an open lane, and the server
   checks with a bipartite matching that every team can still fill five lanes);
-  lowest-ranked captain nominates first, snake order; a missed nomination
+  snake order (first set to lowest-ranked captain first, then on 2026-12-19
+  to Alan, Elliot, Preston, Ben, Aaron, Eliot); a missed nomination
   **pauses** until the host resumes.
 - Passcodes are in `[draft]` of `secrets.toml`, which is never committed. The
   user said on 2026-12-19 that reading and editing it is fine (low-stakes
@@ -147,8 +160,9 @@ Built 2026-12-15. README "The live draft" has the rules and the Render steps.
   host code join as host and as that team. A captain code for the host's team
   is skipped with a startup warning (not an error, so an old secrets file
   still starts). The "Hosting? Add the host code" link was removed.
-- `data/draft.json`: captains in first-round order (Ben, Aaron, Elliot,
-  Preston, Eliot, Alan), budgets set by the user on 2026-12-18 (Ben $195,
+- `data/draft.json`: captains in first-round order (Alan, Elliot, Preston,
+  Ben, Aaron, Eliot; the team boards follow it, three across then the next
+  row), budgets set by the user on 2026-12-18 (Ben $195,
   Aaron $205, Elliot $210, Preston $190, Eliot $185, Alan $190), 20 s to
   nominate, 10 s bid clock.
   Team names are placeholders ("Team Ben").
@@ -159,7 +173,7 @@ Built 2026-12-15. README "The live draft" has the rules and the Render steps.
 - Pool (2026-12-18, user's requests): two cards across; each card reads
   rank emblem, main role, secondary role, then Riot ID and name, with no rank
   text, and the rank's colour glows out from the emblem as on the Rosters
-  cards. Five lane toggles by the sort button (all on by default): a player
+  cards. Five lane toggles by the sort switch (Rank by default; all lanes on by default): a player
   whose main role is on stays bright, one whose secondary only is on is half
   dimmed, one with neither is dark. Fill counts as every lane. The pool is
   reordered in that order (each group keeps the chosen sort), instantly: a
@@ -167,7 +181,8 @@ Built 2026-12-15. README "The live draft" has the rules and the Render steps.
   "neither" dimmed, and the user saw nothing happen when one lane was off.) Team Alan is
   bright yellow (`#ffe600`) so it doesn't read as Team Eliot's green.
 - Pool cards end with two buttons: an OP.GG link (person icon, glows in the
-  rank's colour on hover) and "Bet", which nominates at the opening bid. Bet
+  rank's colour on hover) and "Bet", which nominates at the opening bid (set in the price box on
+  your turn). Bet
   must be held for 1 second (first 3 s; the user found it too long) and fills
   left to right; the old click-the-card-to-nominate is gone. The fill is drawn
   from script and the bet fires from a timer, so it works with reduced motion.
@@ -186,34 +201,82 @@ Built 2026-12-15. README "The live draft" has the rules and the Render steps.
   auction block always has the same parts in the same places, greyed out
   when they don't apply: the player card (a dashed blank card of the same
   size when nobody is on the block), price and leader ("$–", "No bids yet"),
-  clock ("–" when idle, frozen while paused), opening bid, bid buttons, a
-  one-line note (why you can't bid, or a hint), money left, Up next. The host
-  controls are a fixed 3 x 2 grid (Start/Pause/Resume, Call off, Undo sale,
+  clock ("–" when idle, frozen while paused), the bid controls, Up next (a row of team colour
+  dots to the block's edge, no names or arrows; the name is the dot's
+  tooltip; the server sends up to 30 turns, never more than the picks
+  left). The host controls are a fixed 3 x 2 grid (Start/Pause/Resume, Call off, Undo sale,
   Restore, Export, Reset); the user likes it as it is. Only the body is
-  pinned; the header scrolls away. A captain's sidebar is 654px tall.
-- Host sidebar (2026-12-19, user's request): under the auction block, a
-  **draft log** (`DraftLogPanel`): each nomination, raise, sale and pause
+  pinned; the header scrolls away.
+- Raise lock (2026-12-19, user's request): for 3 s after a player is put
+  up or a bid is raised (and after the host resumes an auction) nobody can
+  bid (`RAISE_LOCK_MS`, enforced by the server; `opensAt` on the auction).
+  The server's deadline is lock + 10 s, and the page shows it as one 13 s
+  clock (user's choice, after a version that held the clock at 10 during
+  the lock blipped): bids unlock at the 10 s mark. During the lock the
+  quick raises are greyed out and Bid reads "Wait 3s"; the raise box can
+  still be set. A paused auction shows its time plus the 3 s it will
+  resume with. `useCountdown` ticks all the time, so it never measures a
+  new deadline from a stale time.
+- Bid controls (2026-12-19, from a mockup the user made): three big
+  quick raises in royal indigo (`--raise`, from the page's purple glow;
+  "+$1" large with the price it bids under it), then a row of a down arrow,
+  a raise box, an up arrow and a green Bid button (`--bid`, the win green;
+  "Bid $30" = current price + the raise). Under it, on the same columns:
+  "max bid $X" (muted, under the box) and "$X left" (gold, centered under
+  Bid). The Opening bid row was removed: on your turn to put a player up,
+  before anyone is on the block, the box holds the opening bid that Bet
+  uses. The hint line under the row was removed; why you can't bid is the
+  row's hover tooltip.
+- **Lanes captains arrange** (2026-12-19, user's design): each team has
+  five saved lane slots on the server (`Draft::slots`, in the snapshot as
+  `lanes` by captain; an older backup without them gets the old best-fit
+  layout). A sale goes into an open lane the player plays, else a teammate
+  in one of their own lanes shifts to another of theirs (Kuhn augmenting
+  path), else any open lane. Captains send `move {from, to}` (a swap, any
+  phase). The safe lock still goes by which lanes players can play, not
+  where they sit. On the page, the captain's own team (`TeamBoard` with
+  `onMove`) is in the sidebar under the auction, without the money (it is
+  in the bid controls); a gold "?" (`InfoTip` with `icon="question"`,
+  opening downward) top right explains dragging and the warning (the
+  user moved the "Drag players to swap lanes" subtext into it). Dragging works
+  like reordering a Discord server list (`useLaneDrag`): mouse after 4px,
+  touch after a 250 ms hold; the player lifts and follows the pointer, the
+  one it is over slides into the gap, letting go swaps, Escape cancels,
+  arrow keys swap with a neighbour. The lane icon stays put; the chip
+  beside it moves (keyed by player so a swap never animates from the wrong
+  row). The move shows at once and the server's next lineup takes over.
+  A red warning triangle (`Danger`) after the name marks a lane that is not
+  the player's main or secondary (Fill fits anything), on every board.
+- Host log (2026-12-19, user's request): the **draft log**
+  (`DraftLogPanel`), at first under the auction block, now sits beside the
+  status strip in the main column (under it where the column is under
+  820px), 240px tall: each nomination, raise, sale and pause
   with its time, team names in team colour, following new lines unless
-  scrolled up. The server keeps it (`Draft::note`, last 300 lines, not
-  saved) and sends it on a separate channel to host pages only. Under the
-  log, the host controls are a **fold-down block** (`HostDock`, header
+  scrolled up (also when the box resizes). Format (2026-12-19, user's
+  request): 24-hour time, then the line, which starts with the price in
+  gold and a single space: "$8 raised by Team X", "$5 <player> put up by
+  Team X", "$104 <player> bought by Team X" (the price is `amount` on the
+  log line). Every line starts at the same place and wraps under its start
+  (a separate price column was tried and left a gap). The user plans to show
+  this log to captains later, without the bot controls. The server keeps it (`Draft::note`, last 300 lines, not
+  saved) and sends it on a separate channel to host pages only. At the
+  bottom of the host's sidebar, the host controls are a **fold-down block** (`HostDock`, header
   "Host controls" with the status, open/folded remembered in
   `tok-draft-host-dock`) stuck to the bottom of the sidebar; below 1100px
   it is fixed to the bottom right of the screen. `useFitToScreen` sets the
   host sidebar's height to the room left on screen as the page scrolls, so
-  the block is always visible; the log takes what is left (180px minimum).
-  The host's auction block is tighter (clock beside the price, smaller
-  gaps: 535px). It all fits at 1080px tall; at 900px it fits with the
-  controls folded, otherwise the sidebar scrolls under them.
+  the block is always visible; the sidebar scrolls under it when the
+  auction and team don't fit. Every sidebar's auction block is the tight
+  version (clock beside the price, smaller gaps), to leave room for the
+  team; a captain's sidebar fits in a 950px-tall window.
 - **Test bots** (2026-12-19, user's request to simulate drafts as host):
   `backend/src/draft/bots.rs`, on only in debug builds or with
   `TOK_DRAFT_BOTS=1` (so not on Render). "Run bots" in the log; they play
   every team with no connected page, plus the host's team if "Bot my team"
   is ticked. They value players by rank weight x money per open spot x a
-  fixed per-team taste, nominate from their top five, think 1-3 s, and
-  raise in small steps near their limit. A full bot draft takes about 15
-  minutes at the real clocks; early stars sell for $50-70. A faster-clock
-  option was not built.
+  fixed per-team taste, nominate from their top five after 1-3 s, and
+  raise exactly 2 s after bids open (user's request; `BOT_RAISE_MS`), in
+  small steps near their limit. A faster-clock option was not built.
 - Status strip (`DraftStatus`) between "The Draft" and "Teams": whose turn it
   is, pause reasons and the last sale, with no small label above the title. It has a 150px minimum height so the
   teams don't move as the message changes.
@@ -222,8 +285,16 @@ Built 2026-12-15. README "The live draft" has the rules and the Render steps.
   draft. The host can resume once they are back."; for the host, "The host
   left the draft. It picks up again when they are back."), keeps any auction
   and freezes its clock. A dropped connection or refresh does not pause.
-- Team rows: lane, rank emblem, Riot ID with its #tag, captain crown, price,
-  and a small OP.GG button. No real names. A faint rank glow per row.
+- Team cards: name and money in the banner, "$X" over a small gold
+  "left", right-aligned (2026-12-19; it was "max bid $X", which the bid
+  controls still show for your own team). (The "4 to buy" / "Top bid"
+  line under the name was removed on 2026-12-19; the glowing frame shows
+  whose turn it is and who leads). Team rows: lane, Riot ID (the #tag was removed on
+  2026-12-19 to make room; it is the name's tooltip), captain crown, the
+  out-of-position warning, then on the right the rank emblem (moved there
+  on 2026-12-19), the main and secondary role icons, both silver, side by
+  side, and a small OP.GG button. The price paid was taken off the rows (2026-12-19); it
+  is in the results export (`price` per player, `spent`/`left` per team). No real names. A faint rank glow per row, from the emblem; during a drag it moves with each player.
 - In the nav right of Standings (added 2026-12-18). Results come out as a JSON
   download from the host bar; copying them into `teams.json` is still by hand.
 - Tested with `cargo test` (rules, plus 100 random drafts that must all

@@ -3,10 +3,13 @@ import { useState, type ReactNode } from 'react'
 import { api } from '../api/client'
 import { useResource } from '../api/useResource'
 import { DraftPlayerCard } from '../components/DraftPlayerCard'
+import { LaneFilter } from '../components/LaneFilter'
 import { Empty, ErrorState, Loading } from '../components/States'
+import { SortSwitch } from '../components/SortSwitch'
 import { TeamCard } from '../components/TeamCard'
-import { PLAYER_SORTS, PLAYERS } from '../players'
-import type { DraftPlayer } from '../types'
+import { byLaneMatch, useLanes } from '../lanes'
+import { PLAYER_SORTS, PLAYERS, type PlayerSort } from '../players'
+import type { DraftPlayer, Role } from '../types'
 
 const MAIN_PLAYERS = PLAYERS.filter((player) => !player.isReserve)
 const RESERVES = PLAYERS.filter((player) => player.isReserve)
@@ -15,8 +18,11 @@ const loadTeams = (signal: AbortSignal) => api.teams(signal)
 
 export function RostersPage() {
   const { data, error, loading, reload } = useResource(loadTeams)
-  const [sortIndex, setSortIndex] = useState(0)
-  const sort = PLAYER_SORTS[sortIndex]
+  const [sortBy, setSortBy] = useState<PlayerSort>('name')
+  const sort = PLAYER_SORTS[sortBy]
+  // One lane filter for both lists, as in the draft pool: players who fit the
+  // lanes that are on come first, the rest are dimmed.
+  const [lanes, toggleLane] = useLanes()
 
   if (loading) return <Loading what="the rosters" />
   if (error) return <ErrorState message={error} onRetry={reload} />
@@ -42,18 +48,13 @@ export function RostersPage() {
       )}
 
       {/* Everyone who signed up. Until the draft is held, nobody is on a team. */}
-      <PlayerGrid title="Players" players={MAIN_PLAYERS.toSorted(sort.compare)}>
-        <button
-          type="button"
-          className="btn sort-btn"
-          onClick={() => setSortIndex((sortIndex + 1) % PLAYER_SORTS.length)}
-        >
-          <SortIcon />
-          <span className="sr-only">Sort by: </span>
-          {sort.label}
-        </button>
+      <PlayerGrid title="Players" players={MAIN_PLAYERS.toSorted(sort.compare)} lanes={lanes}>
+        <div className="pool__tools">
+          <LaneFilter lanes={lanes} onToggle={toggleLane} />
+          <SortSwitch value={sortBy} onChange={setSortBy} />
+        </div>
       </PlayerGrid>
-      <PlayerGrid title="Reserves" players={RESERVES.toSorted(sort.compare)} />
+      <PlayerGrid title="Reserves" players={RESERVES.toSorted(sort.compare)} lanes={lanes} />
     </div>
   )
 }
@@ -62,10 +63,12 @@ export function RostersPage() {
 function PlayerGrid({
   title,
   players,
+  lanes,
   children,
 }: {
   title: string
   players: DraftPlayer[]
+  lanes: ReadonlySet<Role>
   children?: ReactNode
 }) {
   if (players.length === 0) return null
@@ -77,18 +80,10 @@ function PlayerGrid({
         {children}
       </header>
       <div className="rosters">
-        {players.map((player) => (
-          <DraftPlayerCard key={player.id} player={player} />
+        {byLaneMatch(players, lanes).map(({ player, match }) => (
+          <DraftPlayerCard key={player.id} player={player} match={match} />
         ))}
       </div>
     </section>
-  )
-}
-
-function SortIcon() {
-  return (
-    <svg width={14} height={14} viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth={1.6} aria-hidden>
-      <path d="M4 12V2M1.5 4.5 4 2l2.5 2.5M10 2v10M7.5 9.5 10 12l2.5-2.5" />
-    </svg>
   )
 }

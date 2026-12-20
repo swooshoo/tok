@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 
 import { DRAFT_ROLE_LABELS, RANK_COLORS, rankTier, type DraftPlayer, type DraftRole } from '../types'
+import { laneMatchClass, type LaneMatch } from '../lanes'
 import { opggUrl } from '../players'
 import { RoleIcon } from './RoleIcon'
 
@@ -10,7 +11,7 @@ import { RoleIcon } from './RoleIcon'
  * and their two preferred lanes share the row below. The whole card links to
  * their OP.GG profile.
  */
-export function DraftPlayerCard({ player }: { player: DraftPlayer }) {
+export function DraftPlayerCard({ player, match }: { player: DraftPlayer; match?: LaneMatch }) {
   const tier = rankTier(player.peakRank)
   // "Name#TAG": the tag is set apart, and drops to a second line if it must.
   const [riotName, tag] = player.summonerName.split('#')
@@ -18,7 +19,7 @@ export function DraftPlayerCard({ player }: { player: DraftPlayer }) {
 
   return (
     <a
-      className="team draft-player"
+      className={['team draft-player', laneMatchClass(match)].filter(Boolean).join(' ')}
       style={{ '--team-color': color } as CSSProperties}
       href={opggUrl(riotName, tag)}
       target="_blank"

@@ -8,6 +8,10 @@
 
 use super::{Draft, LogKind, Phase};
 
+/// A bot raises this long after bids open again: 2 s after the 3 s lock, so
+/// 5 s after the last bid.
+const BOT_RAISE_MS: u64 = 2_000;
+
 pub struct Bots {
     pub on: bool,
     /// Also play the host's own team.
@@ -86,7 +90,9 @@ impl Bots {
         }
         let moment = Moment::of(draft);
         if self.seen.as_ref() != Some(&moment) {
-            self.act_at = now + self.think(draft, &moment);
+            // Thinking starts once bids open again, so bots keep the lock too.
+            let from = draft.bids_open_at().map_or(now, |opens| opens.max(now));
+            self.act_at = from + self.think(&moment);
             self.seen = Some(moment);
             return false;
         }
@@ -140,15 +146,14 @@ impl Bots {
         }
     }
 
-    /// How long a bot waits before acting on what just happened.
-    fn think(&mut self, draft: &Draft, moment: &Moment) -> u64 {
+    /// How long a bot waits before acting on what just happened. For a raise
+    /// this counts from when bids open again (see `step`).
+    fn think(&mut self, moment: &Moment) -> u64 {
         match moment.phase {
             1 => 1_000 + u64::from(self.below(2_000)),
-            // Quick, but now and then late enough that the clock gets close.
-            2 => match self.below(8) {
-                0 => 400 + u64::from(self.below((draft.bid_ms * 3 / 4).clamp(800, 8_000) as u32)),
-                _ => 300 + u64::from(self.below(2_200)),
-            },
+            // A steady 2 seconds after bids open (the user's choice), so a
+            // test draft has a predictable rhythm.
+            2 => BOT_RAISE_MS,
             _ => u64::MAX / 2,
         }
     }
@@ -238,7 +243,7 @@ mod tests {
         }
         for team in 0..draft.teams.len() {
             assert_eq!(draft.needed(team), 0);
-            assert!(draft.lineup(team).iter().all(Option::is_some));
+            assert!(draft.view()["teams"][team]["lineup"].as_array().unwrap().iter().all(|player| !player.is_null()));
         }
         assert_eq!(draft.sales.len(), draft.teams.len() * (TEAM_SIZE - 1));
         assert!(draft.sales.iter().any(|sale| sale.amount > 1), "bots bid each other up");

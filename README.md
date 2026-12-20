@@ -241,11 +241,15 @@ Roles are Top, Jungle, Mid, Bot (or ADC), Support or Fill. Put
 **The rules**, all enforced by the server (`backend/src/draft.rs`):
 
 - Captains take turns putting a player up, in snake order: the order in
-  `data/draft.json` (lowest-ranked captain first), then back the other way.
-  A team that is full is skipped.
+  `data/draft.json` (Alan, Elliot, Preston, Ben, Aaron, Eliot), then back the
+  other way. A team that is full is skipped.
 - Putting a player up opens the bidding at $1, or any opening bid the captain
-  picks. Each raise restarts the bid clock; when it runs out the top bidder
-  buys the player.
+  sets in the price box on their turn. After the player is put up, and after
+  every raise, nobody can bid for 3 seconds (`RAISE_LOCK_MS`), so every
+  captain sees the new price first; then the 10-second bid clock starts
+  (the page shows the two as one 13-second clock, with bids opening at 10).
+  When it runs out the top bidder buys the player. Resuming a paused auction
+  also starts with the 3-second wait.
 - A team must keep $1 for every other spot it still has to fill, so its
   highest bid is *money left − (spots left − 1)*.
 - **Lane lock**: a team can only take a player who fits one of its open lanes
@@ -253,6 +257,13 @@ Roles are Top, Jungle, Mid, Bot (or ADC), Support or Fill. Put
   team unable to fill all five lanes from who is left.
 - If a captain does not put a player up in time, the draft pauses until the
   host resumes it.
+- **Arranging lanes**: a new player goes into an open lane they play (moving
+  a teammate to another of their own lanes if that makes room). Each
+  captain's own team sits under the auction block, where they can drag
+  players between lanes at any time; the server saves it and every page
+  shows it. A red warning marks a player in a lane that is neither their
+  main nor secondary (Fill fits anywhere). The lock above goes by which
+  lanes players can play, not where they are placed.
 
 **Setup** lives in two places:
 
@@ -276,7 +287,7 @@ paused. On Render that file is lost when the service sleeps or redeploys,
 so the host's browser keeps its own copy: a **Restore backup** button appears
 for the host whenever that copy is further along than the server.
 
-**The draft log.** The host's page has a log under the auction block: every
+**The draft log.** The host's page has a log beside the status strip: every
 nomination, raise, sale and pause, with the time. Only the host's pages are
 sent it. It is kept in memory, so a server restart starts a new one.
 

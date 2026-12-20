@@ -276,6 +276,7 @@ impl DraftHub {
                 captain().and_then(|team| draft.nominate(team, &player, amount, now))
             }
             ClientMessage::Bid { amount } => captain().and_then(|team| draft.bid(team, amount, now)),
+            ClientMessage::Move { from, to } => captain().and_then(|team| draft.move_player(team, from, to)),
             ClientMessage::Host { action } => host().and_then(|()| match action {
                 HostAction::Start => draft.start(now),
                 HostAction::Pause => draft.pause(now),
@@ -336,6 +337,11 @@ enum ClientMessage {
     },
     Bid {
         amount: u32,
+    },
+    /// A captain swaps two of their lanes (0 top to 4 support).
+    Move {
+        from: usize,
+        to: usize,
     },
     Host {
         action: HostAction,

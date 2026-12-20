@@ -13,9 +13,15 @@
 //!   fill all five lanes from the players still in the pool. That is checked by
 //!   matching every player to a team's lane (see [`Draft::feasible`]).
 //!
+//! Each team also has a lane for each of its players, which its captain can
+//! rearrange at any time ([`Draft::move_player`]). That is only where they are
+//! shown: the lock above goes by which lanes players can play, not by where
+//! they sit, so a captain can park a player in the wrong lane for a while.
+//!
 //! The state lives in memory. [`crate::routes::draft`] saves a [`Snapshot`]
 //! after every change, so a restart picks up where it left off.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
@@ -30,6 +36,10 @@ pub const TEAM_SIZE: usize = 5;
 
 /// A paused auction gets at least this long on the clock when it resumes.
 const MIN_RESUME_MS: u64 = 5_000;
+
+/// After a player is put up or a bid is raised, nobody can bid for this long,
+/// so every captain sees the new price before the next raise can land.
+pub const RAISE_LOCK_MS: u64 = 3_000;
 
 /// The draft log keeps this many lines, newest last.
 const LOG_LINES: usize = 300;
@@ -153,6 +163,10 @@ struct Auction {
     nominator: usize,
     leader: usize,
     amount: u32,
+    /// Server time when bids open again ([`RAISE_LOCK_MS`] after the last
+    /// move). Not saved: a restored auction comes back paused, and resuming
+    /// sets it.
+    opens: u64,
 }
 
 #[derive(Debug, Clone)]
@@ -185,6 +199,10 @@ pub struct Snapshot {
     pub sales: Vec<SaleRecord>,
     #[serde(default)]
     pub auction: Option<AuctionRecord>,
+    /// Who sits in which lane, by captain: five entries, a player's id or
+    /// null. A team missing here (an older backup) is laid out afresh.
+    #[serde(default)]
+    pub lanes: BTreeMap<String, Vec<Option<String>>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -214,6 +232,10 @@ pub struct LogLine {
     /// The team that made the move, if a team did.
     pub team: Option<usize>,
     pub kind: LogKind,
+    /// The price, for a nomination, a raise or a sale. The page shows it
+    /// first, since it is what captains look for.
+    pub amount: Option<u32>,
+    /// What happened, after the price if there is one ("raised by Team Ben").
     pub text: String,
 }
 
@@ -240,6 +262,9 @@ pub struct Draft {
     sales: Vec<Sale>,
     /// The current nomination turn, counted along the snake order.
     turn: usize,
+    /// The player in each of a team's lanes, as its captain arranged them.
+    /// Always holds exactly the team's roster.
+    slots: Vec<[Option<usize>; TEAM_SIZE]>,
     phase: Phase,
     /// What has happened, for the host's log. Not saved: a restart starts a
     /// new log.
@@ -315,7 +340,8 @@ impl Draft {
             ),
         };
 
-        let draft = Draft {
+        let mut draft = Draft {
+            slots: vec![[None; TEAM_SIZE]; teams.len()],
             players,
             teams,
             host_team,
@@ -326,6 +352,7 @@ impl Draft {
             phase: Phase::Waiting,
             log: Vec::new(),
         };
+        draft.seat_captains();
         if !draft.feasible(None) {
             return Err(
                 "the captains and players.csv cannot make full teams: there are not enough \
@@ -358,7 +385,12 @@ impl Draft {
 
     /// Adds a line to the host's log.
     pub fn note(&mut self, now: u64, team: Option<usize>, kind: LogKind, text: String) {
-        self.log.push(LogLine { at: now, team, kind, text });
+        self.note_price(now, team, kind, None, text);
+    }
+
+    /// A log line that leads with a price.
+    fn note_price(&mut self, now: u64, team: Option<usize>, kind: LogKind, amount: Option<u32>, text: String) {
+        self.log.push(LogLine { at: now, team, kind, amount, text });
         if self.log.len() > LOG_LINES {
             let extra = self.log.len() - LOG_LINES;
             self.log.drain(..extra);
@@ -429,14 +461,13 @@ impl Draft {
     }
 
     /// The next few nominators after the current one, as things stand now.
+    /// Every turn sells a player, so it stops where the picks run out.
     fn upcoming(&self, count: usize) -> Vec<usize> {
-        if self.all_full() {
-            return Vec::new();
-        }
+        let picks_left: usize = (0..self.teams.len()).map(|team| self.needed(team)).sum();
         (self.turn + 1..)
             .map(|slot| self.slot_team(slot))
             .filter(|&team| self.needed(team) > 0)
-            .take(count)
+            .take(count.min(picks_left.saturating_sub(1)))
             .collect()
     }
 
@@ -499,7 +530,8 @@ impl Draft {
         filled == holder.len()
     }
 
-    /// The team's players in their lanes, mains first where it can.
+    /// The best layout for the team's players, mains first where it can.
+    /// Used for a backup saved before lanes were.
     fn lineup(&self, team: usize) -> Vec<Option<usize>> {
         let mut roster = self.roster(team);
         // Players with fewer lanes choose first, so a Fill player takes what
@@ -512,6 +544,67 @@ impl Draft {
             seat(index, &options, &mut holder, &mut seen);
         }
         holder.into_iter().map(|index| index.map(|index| roster[index])).collect()
+    }
+
+    /// Empties every team's lanes and puts each captain in their best one.
+    fn seat_captains(&mut self) {
+        self.slots = vec![[None; TEAM_SIZE]; self.teams.len()];
+        for team in 0..self.teams.len() {
+            self.place(team, self.teams[team].captain);
+        }
+    }
+
+    /// Puts a new player in a lane: an open one they play if there is one
+    /// (main first). Failing that, players who sit in one of their own lanes
+    /// may shift to another of theirs to make room; a player the captain put
+    /// somewhere else stays put. If nothing fits, any open lane, and the page
+    /// warns that they are out of position.
+    fn place(&mut self, team: usize, player: usize) {
+        let lanes = self.players[player].lanes();
+        let slots = &mut self.slots[team];
+        if slots.contains(&Some(player)) {
+            return;
+        }
+        if let Some(&open) = lanes.iter().find(|&&lane| slots[lane].is_none()) {
+            slots[open] = Some(player);
+            return;
+        }
+
+        let mut people = Vec::with_capacity(TEAM_SIZE);
+        let mut options = Vec::with_capacity(TEAM_SIZE);
+        let mut holder = vec![None; TEAM_SIZE];
+        for (lane, seated) in slots.iter().enumerate() {
+            if let Some(other) = *seated {
+                let theirs = self.players[other].lanes();
+                holder[lane] = Some(people.len());
+                people.push(other);
+                options.push(if theirs.contains(&lane) { theirs } else { vec![lane] });
+            }
+        }
+        people.push(player);
+        options.push(lanes);
+        let mut seen = vec![false; TEAM_SIZE];
+        if seat(people.len() - 1, &options, &mut holder, &mut seen) {
+            for (slot, index) in slots.iter_mut().zip(holder) {
+                *slot = index.map(|index| people[index]);
+            }
+        } else if let Some(open) = slots.iter().position(Option::is_none) {
+            slots[open] = Some(player);
+        }
+    }
+
+    /// A captain swaps the players in two of their lanes (or moves one into an
+    /// empty lane). Allowed at any time, even while the clock runs.
+    pub fn move_player(&mut self, team: usize, from: usize, to: usize) -> Rule {
+        if from >= TEAM_SIZE || to >= TEAM_SIZE {
+            return Err("There is no such lane.".into());
+        }
+        let slots = &mut self.slots[team];
+        if slots[from].is_none() {
+            return Err("Nobody is in that lane.".into());
+        }
+        slots.swap(from, to);
+        Ok(())
     }
 
     // --- moves ---------------------------------------------------------------
@@ -554,12 +647,21 @@ impl Draft {
             return Err(format!("Open the bidding at $1 to ${max}."));
         }
         self.phase = Phase::Bidding {
-            auction: Auction { player, nominator: team, leader: team, amount },
-            deadline: now + self.bid_ms,
+            auction: Auction { player, nominator: team, leader: team, amount, opens: now + RAISE_LOCK_MS },
+            // The bid clock starts once bids open.
+            deadline: now + RAISE_LOCK_MS + self.bid_ms,
         };
-        let text = format!("{} put up {} at ${amount}.", self.teams[team].name, self.short_name(player));
-        self.note(now, Some(team), LogKind::Nominate, text);
+        let text = format!("{} put up by {}", self.short_name(player), self.teams[team].name);
+        self.note_price(now, Some(team), LogKind::Nominate, Some(amount), text);
         Ok(())
+    }
+
+    /// When bids open again in the running auction, if there is one.
+    fn bids_open_at(&self) -> Option<u64> {
+        match &self.phase {
+            Phase::Bidding { auction, .. } => Some(auction.opens),
+            _ => None,
+        }
     }
 
     pub fn bid(&mut self, team: usize, amount: u32, now: u64) -> Rule {
@@ -568,9 +670,12 @@ impl Draft {
         let Phase::Bidding { auction, .. } = &self.phase else {
             return Err("Nobody is up for auction right now.".into());
         };
-        let (player, nominator, leader, current) =
-            (auction.player, auction.nominator, auction.leader, auction.amount);
+        let (player, nominator, leader, current, opens) =
+            (auction.player, auction.nominator, auction.leader, auction.amount, auction.opens);
 
+        if now < opens {
+            return Err("Bidding opens again in a moment.".into());
+        }
         if leader == team {
             return Err("You already have the top bid.".into());
         }
@@ -591,11 +696,11 @@ impl Draft {
         }
 
         self.phase = Phase::Bidding {
-            auction: Auction { player, nominator, leader: team, amount },
-            deadline: now + self.bid_ms,
+            auction: Auction { player, nominator, leader: team, amount, opens: now + RAISE_LOCK_MS },
+            deadline: now + RAISE_LOCK_MS + self.bid_ms,
         };
-        let text = format!("{} raised the bid to ${amount}.", self.teams[team].name);
-        self.note(now, Some(team), LogKind::Bid, text);
+        let text = format!("raised by {}", self.teams[team].name);
+        self.note_price(now, Some(team), LogKind::Bid, Some(amount), text);
         Ok(())
     }
 
@@ -619,6 +724,7 @@ impl Draft {
             }
             Phase::Bidding { auction, deadline } if now >= *deadline => {
                 let auction = auction.clone();
+                self.place(auction.leader, auction.player);
                 self.sales.push(Sale {
                     player: auction.player,
                     team: auction.leader,
@@ -626,12 +732,11 @@ impl Draft {
                     turn: self.turn,
                 });
                 let text = format!(
-                    "{} bought {} for ${}.",
-                    self.teams[auction.leader].name,
+                    "{} bought by {}",
                     self.short_name(auction.player),
-                    auction.amount
+                    self.teams[auction.leader].name
                 );
-                self.note(now, Some(auction.leader), LogKind::Sold, text);
+                self.note_price(now, Some(auction.leader), LogKind::Sold, Some(auction.amount), text);
                 self.turn += 1;
                 self.open_nominations(now);
                 true
@@ -654,7 +759,8 @@ impl Draft {
             Phase::Nominating { .. } => Phase::Paused { auction: None, remaining: None, reason },
             Phase::Bidding { auction, deadline } => Phase::Paused {
                 auction: Some(auction.clone()),
-                remaining: Some(deadline.saturating_sub(now)),
+                // The bid clock's time, not counting what was left of the lock.
+                remaining: Some(deadline.saturating_sub(now.max(auction.opens))),
                 reason,
             },
             _ => return Err("The draft is not running.".into()),
@@ -670,7 +776,10 @@ impl Draft {
         match auction {
             Some(auction) => {
                 let left = remaining.unwrap_or(self.bid_ms).max(MIN_RESUME_MS);
-                self.phase = Phase::Bidding { auction: auction.clone(), deadline: now + left };
+                // Everyone gets the same short wait before bidding restarts,
+                // and the clock runs on from there.
+                let auction = Auction { opens: now + RAISE_LOCK_MS, ..auction.clone() };
+                self.phase = Phase::Bidding { auction, deadline: now + RAISE_LOCK_MS + left };
             }
             None => self.open_nominations(now),
         }
@@ -699,6 +808,11 @@ impl Draft {
     pub fn undo(&mut self, now: u64) -> Rule {
         let sale = self.sales.pop().ok_or("Nobody has been bought yet.")?;
         self.turn = sale.turn;
+        for slot in &mut self.slots[sale.team] {
+            if *slot == Some(sale.player) {
+                *slot = None;
+            }
+        }
         let reason = format!(
             "The host undid {}'s sale to {}. The ${} is back in their budget.",
             self.players[sale.player].summoner_name, self.teams[sale.team].name, sale.amount
@@ -713,6 +827,7 @@ impl Draft {
         self.sales.clear();
         self.turn = 0;
         self.phase = Phase::Waiting;
+        self.seat_captains();
         self.log.clear();
         self.note(now, None, LogKind::Host, "The host reset the draft.".to_string());
     }
@@ -743,6 +858,15 @@ impl Draft {
                 })
                 .collect(),
             auction,
+            lanes: (0..self.teams.len())
+                .map(|team| {
+                    let lanes = self.slots[team]
+                        .iter()
+                        .map(|slot| slot.map(|player| self.players[player].id.clone()))
+                        .collect();
+                    (self.team_id(team).to_string(), lanes)
+                })
+                .collect(),
         }
     }
 
@@ -767,6 +891,7 @@ impl Draft {
         if !next.feasible(None) {
             return Err("The backup does not leave every team able to fill its lanes.".into());
         }
+        next.restore_lanes(&snapshot.lanes);
 
         let auction = match &snapshot.auction {
             Some(record) => {
@@ -783,6 +908,7 @@ impl Draft {
                     nominator: find_team(&record.nominator)?,
                     leader: find_team(&record.leader)?,
                     amount: record.amount,
+                    opens: 0,
                 })
             }
             None => None,
@@ -806,6 +932,40 @@ impl Draft {
         next.note(now, None, LogKind::Host, reason.to_string());
         *self = next;
         Ok(())
+    }
+
+    /// Lays the teams out as saved. Anything the save leaves out or gets
+    /// wrong (a player not on that team, twice over) is skipped, and players
+    /// left without a lane are placed as if just bought. A team the save does
+    /// not mention at all gets the best layout for its roster.
+    fn restore_lanes(&mut self, saved: &BTreeMap<String, Vec<Option<String>>>) {
+        let owners = self.owners();
+        self.slots = vec![[None; TEAM_SIZE]; self.teams.len()];
+        for team in 0..self.teams.len() {
+            let saved_team = saved
+                .iter()
+                .find(|(captain, _)| captain.eq_ignore_ascii_case(self.team_id(team)))
+                .map(|(_, lanes)| lanes);
+            let Some(lanes) = saved_team else {
+                let lineup = self.lineup(team);
+                for (slot, player) in self.slots[team].iter_mut().zip(lineup) {
+                    *slot = player;
+                }
+                continue;
+            };
+            for (lane, id) in lanes.iter().enumerate().take(TEAM_SIZE) {
+                let player = id.as_deref().and_then(|id| self.player_by_id(id));
+                if let Some(player) = player
+                    && owners[player] == Some(team)
+                    && !self.slots[team].contains(&Some(player))
+                {
+                    self.slots[team][lane] = Some(player);
+                }
+            }
+            for player in self.roster(team) {
+                self.place(team, player);
+            }
+        }
     }
 
     // --- what the page sees --------------------------------------------------
@@ -836,7 +996,8 @@ impl Draft {
                     "maxBid": self.max_bid(team),
                     "captain": id(details.captain),
                     "roster": self.roster(team).into_iter().map(id).collect::<Vec<_>>(),
-                    "lineup": self.lineup(team).into_iter().map(|player| player.map(id)).collect::<Vec<_>>(),
+                    // Who sits in each lane, as the captain arranged them.
+                    "lineup": self.slots[team].iter().map(|player| player.map(id)).collect::<Vec<_>>(),
                     "eligible": eligible,
                 })
             })
@@ -867,10 +1028,13 @@ impl Draft {
                 "nominator": auction.nominator,
                 "leader": auction.leader,
                 "amount": auction.amount,
+                "opensAt": auction.opens,
             })),
-            "upcoming": self.upcoming(TEAM_SIZE + 1),
+            // Enough to fill the Up next row; the page cuts it at the edge.
+            "upcoming": self.upcoming(30),
             "nominateSeconds": self.nominate_ms / 1000,
             "bidSeconds": self.bid_ms / 1000,
+            "lockSeconds": RAISE_LOCK_MS / 1000,
             "teams": teams,
             "players": self.players,
             "sales": self.sales.iter().map(|sale| json!({
@@ -1002,6 +1166,15 @@ mod tests {
         Draft::load(Path::new("data")).expect("the committed draft config loads")
     }
 
+    impl Draft {
+        /// Every lane has a player, and each plays the lane they are in.
+        fn all_in_position(&self, team: usize) -> bool {
+            self.slots[team].iter().enumerate().all(|(lane, player)| {
+                player.is_some_and(|player| self.players[player].lanes().contains(&lane))
+            })
+        }
+    }
+
     fn pool_player(draft: &Draft, team: usize) -> String {
         let view = draft.view();
         view["teams"][team]["eligible"][0].as_str().expect("someone is eligible").to_string()
@@ -1037,16 +1210,17 @@ mod tests {
                 .find(|&other| other != team && draft.view()["teams"][other]["eligible"]
                     .as_array().unwrap().iter().any(|id| id == player.as_str()));
             if let Some(other) = other {
-                draft.bid(other, 2, now).unwrap();
+                draft.bid(other, 2, now + RAISE_LOCK_MS).unwrap();
             }
-            now += draft.bid_ms;
+            // The raise waits out one lock, and its clock runs after another.
+            now += 2 * RAISE_LOCK_MS + draft.bid_ms;
             assert!(draft.tick(now));
             sold += 1;
         }
         assert_eq!(sold, draft.teams.len() * (TEAM_SIZE - 1));
         for team in 0..draft.teams.len() {
             assert_eq!(draft.needed(team), 0);
-            assert!(draft.lineup(team).iter().all(Option::is_some), "every lane is filled");
+            assert!(draft.all_in_position(team), "every lane is filled by someone who plays it");
         }
     }
 
@@ -1068,13 +1242,14 @@ mod tests {
                 .find(|id| fits(0, id)).expect("a player both teams can take").as_str().unwrap().to_string();
             draft.nominate(nominator, &player, 1, now).unwrap();
             if nominator != 0 {
-                draft.bid(0, 2, now).unwrap();
+                draft.bid(0, 2, now + RAISE_LOCK_MS).unwrap();
             }
-            now += draft.bid_ms;
+            // The raise waits out one lock, and its clock runs after another.
+            now += 2 * RAISE_LOCK_MS + draft.bid_ms;
             draft.tick(now);
         }
         assert_eq!(draft.turn, 4, "Ben filled up on the first four turns");
-        assert_eq!(draft.upcoming(TEAM_SIZE + 1), vec![5, 5, 4, 3, 2, 1], "Ben is gone from Up next");
+        assert_eq!(draft.upcoming(TEAM_SIZE + 1), vec![5, 5, 4, 3, 2, 1], "the first team is gone from Up next");
 
         // From here every nominator keeps their own pick, to the end; Ben's
         // snake turns (slots 11 and 12) are skipped.
@@ -1084,7 +1259,7 @@ mod tests {
             assert!(!draft.upcoming(TEAM_SIZE + 1).contains(&0));
             let player = pool_player(&draft, nominator);
             draft.nominate(nominator, &player, 1, now).unwrap();
-            now += draft.bid_ms;
+            now += RAISE_LOCK_MS + draft.bid_ms;
             draft.tick(now);
         }
         assert!(draft.upcoming(TEAM_SIZE + 1).is_empty());
@@ -1113,16 +1288,17 @@ mod tests {
                 let player = eligible[random(eligible.len())].as_str().unwrap().to_string();
                 draft.nominate(team, &player, 1, now).unwrap();
                 for _ in 0..random(4) {
+                    now += RAISE_LOCK_MS;
                     let bidder = random(draft.teams.len());
                     let Phase::Bidding { auction, .. } = &draft.phase else { unreachable!() };
                     let amount = auction.amount + 1 + random(20) as u32;
                     let _ = draft.bid(bidder, amount, now);
                 }
-                now += draft.bid_ms;
+                now += RAISE_LOCK_MS + draft.bid_ms;
                 draft.tick(now);
             }
             for team in 0..draft.teams.len() {
-                assert!(draft.lineup(team).iter().all(Option::is_some));
+                assert!(draft.all_in_position(team));
                 assert!(draft.money(team) <= draft.teams[team].budget);
             }
         }
@@ -1146,7 +1322,7 @@ mod tests {
         let team = draft.slot_team(draft.turn);
         let player = pool_player(&draft, team);
         draft.nominate(team, &player, 7, 0).unwrap();
-        draft.tick(draft.bid_ms);
+        draft.tick(RAISE_LOCK_MS + draft.bid_ms);
         assert_eq!(draft.money(team), draft.teams[team].budget - 7);
 
         let saved = draft.snapshot();
@@ -1159,6 +1335,80 @@ mod tests {
         assert_eq!(draft.slot_team(draft.turn), team);
     }
 
+    /// Captains can move their players about; the server keeps that layout
+    /// through sales, undo and a restore, and only places new players.
+    #[test]
+    fn captains_arrange_their_lanes() {
+        let mut draft = draft();
+        let team = 0;
+        let captain = draft.teams[team].captain;
+        let home = draft.slots[team].iter().position(|&player| player == Some(captain)).unwrap();
+        // A lane the captain does not play, if there is one.
+        let away = (0..TEAM_SIZE).find(|lane| !draft.players[captain].lanes().contains(lane)).unwrap_or((home + 1) % TEAM_SIZE);
+
+        assert!(draft.move_player(team, (home + 1) % TEAM_SIZE, home).is_err(), "an empty lane cannot move");
+        assert!(draft.move_player(team, home, TEAM_SIZE).is_err());
+        draft.move_player(team, home, away).unwrap();
+        assert_eq!(draft.slots[team][away], Some(captain));
+        assert_eq!(draft.slots[team][home], None);
+
+        // Team 0 buys a player: they get a lane and the captain stays put.
+        draft.start(0).unwrap();
+        let player = pool_player(&draft, team);
+        draft.nominate(team, &player, 1, 0).unwrap();
+        draft.tick(RAISE_LOCK_MS + draft.bid_ms);
+        let bought = draft.player_by_id(&player).unwrap();
+        assert_eq!(draft.slots[team][away], Some(captain));
+        assert!(draft.slots[team].contains(&Some(bought)));
+        assert_eq!(draft.slots[team].iter().flatten().count(), 2);
+
+        // The layout survives a save and restore.
+        let saved = draft.snapshot();
+        let mut copy = self::draft();
+        copy.restore(&saved, "restored", 0).unwrap();
+        assert_eq!(copy.slots[team], draft.slots[team]);
+
+        // A backup from before lanes were saved gets a fresh layout.
+        let mut old = saved.clone();
+        old.lanes.clear();
+        copy.restore(&old, "restored", 0).unwrap();
+        assert!(copy.slots[team].contains(&Some(captain)));
+        assert!(copy.slots[team].contains(&Some(bought)));
+
+        // Undo frees the lane again.
+        draft.undo(0).unwrap();
+        assert!(!draft.slots[team].contains(&Some(bought)));
+        assert_eq!(draft.slots[team][away], Some(captain));
+
+        // Reset puts the captain back in their own lane.
+        draft.reset(0);
+        assert_eq!(draft.slots[team][home], Some(captain));
+    }
+
+    /// A new player whose lanes are all taken bumps a player who fits
+    /// elsewhere into another of their lanes, rather than sitting out of
+    /// position.
+    #[test]
+    fn new_players_shift_others_to_fit() {
+        let mut draft = draft();
+        let team = 0;
+        // Two pool players, given roles for the test: one who only plays top,
+        // and one who plays top or jungle.
+        let pool: Vec<usize> = (0..draft.players.len()).filter(|&player| draft.owners()[player].is_none()).collect();
+        let (narrow, flexible) = (pool[0], pool[1]);
+        draft.players[narrow].main_role = Some(Role::Top);
+        draft.players[narrow].secondary_role = Some(Role::Top);
+        draft.players[flexible].main_role = Some(Role::Top);
+        draft.players[flexible].secondary_role = Some(Role::Jungle);
+        let (lane, other) = (0, 1);
+
+        draft.slots[team] = [None; TEAM_SIZE];
+        draft.slots[team][lane] = Some(flexible);
+        draft.place(team, narrow);
+        assert_eq!(draft.slots[team][lane], Some(narrow));
+        assert_eq!(draft.slots[team][other], Some(flexible));
+    }
+
     #[test]
     fn bids_respect_the_rules() {
         let mut draft = draft();
@@ -1167,10 +1417,42 @@ mod tests {
         let player = pool_player(&draft, team);
         assert!(draft.nominate(team, &player, 0, 0).is_err());
         draft.nominate(team, &player, 1, 0).unwrap();
-        assert!(draft.bid(team, 5, 0).is_err(), "cannot outbid yourself");
+        let open = RAISE_LOCK_MS;
+        assert!(draft.bid(team, 5, open).is_err(), "cannot outbid yourself");
         let other = (team + 1) % draft.teams.len();
-        assert!(draft.bid(other, 1, 0).is_err(), "must beat the current bid");
+        assert!(draft.bid(other, 1, open).is_err(), "must beat the current bid");
         let too_much = draft.max_bid(other) + 1;
-        assert!(draft.bid(other, too_much, 0).is_err(), "must keep $1 a spot");
+        assert!(draft.bid(other, too_much, open).is_err(), "must keep $1 a spot");
+    }
+
+    /// Nobody can bid in the 3 seconds after a player is put up or a bid is
+    /// raised, nor just after the host resumes an auction.
+    #[test]
+    fn bids_wait_for_the_lock() {
+        let mut draft = draft();
+        draft.start(0).unwrap();
+        let team = draft.slot_team(draft.turn);
+        let player = pool_player(&draft, team);
+        draft.nominate(team, &player, 1, 0).unwrap();
+        let (a, b) = ((team + 1) % draft.teams.len(), (team + 2) % draft.teams.len());
+        assert!(draft.bid(a, 2, RAISE_LOCK_MS - 1).is_err(), "locked after the nomination");
+        draft.bid(a, 2, RAISE_LOCK_MS).unwrap();
+        assert!(draft.bid(b, 3, RAISE_LOCK_MS + 500).is_err(), "locked after a raise");
+        draft.bid(b, 3, 2 * RAISE_LOCK_MS).unwrap();
+
+        // The last raise was at 2 locks; its 10 s clock starts a lock later.
+        let raised = 2 * RAISE_LOCK_MS;
+        assert!(!draft.tick(raised + draft.bid_ms), "the clock waits out the lock");
+        assert!(matches!(draft.phase, Phase::Bidding { .. }));
+
+        // Paused mid-lock: the clock keeps its full 10 s, and resuming adds a
+        // fresh lock in front of it.
+        draft.pause(raised + 100).unwrap();
+        let Phase::Paused { remaining, .. } = &draft.phase else { unreachable!() };
+        assert_eq!(*remaining, Some(draft.bid_ms));
+        let resumed = 60_000;
+        draft.resume(resumed).unwrap();
+        assert!(draft.bid(a, 4, resumed + 100).is_err(), "locked after a resume");
+        draft.bid(a, 4, resumed + RAISE_LOCK_MS).unwrap();
     }
 }

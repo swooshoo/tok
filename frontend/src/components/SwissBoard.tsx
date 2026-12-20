@@ -26,6 +26,11 @@ export function SwissBoard({
 
   const links = useMemo(() => findLinks(bracket.swiss), [bracket])
   const result = swissResult(bracket)
+  const cut = (bracket.rounds[0]?.matches.length ?? 0) * 2
+  // Before any team is placed, the result still shows its slots: the top
+  // `cut` through, the rest out.
+  const slots = (bracket.swiss[0]?.matches.length ?? 0) * 2
+  const blank = result.length === 0 && slots > 0
 
   const tieBreaks = bracket.notes.length > 0 && (
     <InfoTip label="Tie-break rules">
@@ -80,12 +85,7 @@ export function SwissBoard({
                       }
                     />
                   ) : (
-                    <div className="swiss__row swiss__row--tbd" key={`tbd-${sideIndex}`}>
-                      <span className="match__tag match__tag--empty" aria-hidden>
-                        —
-                      </span>
-                      <span className="swiss__name">{side.placeholder ?? 'TBD'}</span>
-                    </div>
+                    <TbdRow key={`tbd-${sideIndex}`} label={side.placeholder} />
                   ),
                 )}
               </div>
@@ -97,8 +97,26 @@ export function SwissBoard({
       <section className="swiss__col" aria-label="Swiss stage result">
         <header className="round__head">
           <h3 className="round__name">Result</h3>
-          <span className="round__count">Top {(bracket.rounds[0]?.matches.length ?? 0) * 2}</span>
+          <span className="round__count">Top {cut}</span>
         </header>
+        {blank &&
+          [cut, slots - cut].map((count, index) =>
+            count > 0 ? (
+              <div className="swiss__match" key={index}>
+                {index > 0 && (
+                  <div className="swiss__label">
+                    Out
+                    {tieBreaks}
+                  </div>
+                )}
+                <div className="swiss__card swiss__card--pending">
+                  {Array.from({ length: count }, (_, row) => (
+                    <TbdRow key={row} />
+                  ))}
+                </div>
+              </div>
+            ) : null,
+          )}
         {result.map((group, index) => (
           <div className="swiss__match" key={group.kind}>
             {/* The first group needs none, and without it lines up with the matches. */}
@@ -126,6 +144,18 @@ export function SwissBoard({
           <div className="swiss__label swiss__label--foot">Tie-breaks{tieBreaks}</div>
         )}
       </section>
+    </div>
+  )
+}
+
+/** A slot no team is in yet. */
+function TbdRow({ label }: { label?: string | null }) {
+  return (
+    <div className="swiss__row swiss__row--tbd">
+      <span className="match__tag match__tag--empty" aria-hidden>
+        —
+      </span>
+      <span className="swiss__name">{label ?? 'TBD'}</span>
     </div>
   )
 }

@@ -1,8 +1,22 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type RefObject } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from 'react'
 
 import { DraftPlayerCard, FillIcon } from '../components/DraftPlayerCard'
-import { CrownMark, User } from '../components/icons'
+import { CrownMark, Danger, User } from '../components/icons'
 import { RoleIcon } from '../components/RoleIcon'
+import { InfoTip } from '../components/InfoTip'
+import { LaneFilter } from '../components/LaneFilter'
+import { SortSwitch } from '../components/SortSwitch'
 import {
   BACKUP_KEY,
   useCountdown,
@@ -16,7 +30,8 @@ import {
   type Seat,
   type Snapshot,
 } from '../draft'
-import { PLAYER_SORTS, opggUrl } from '../players'
+import { byLaneMatch, laneMatchClass, playsLane, useLanes, type LaneMatch } from '../lanes'
+import { PLAYER_SORTS, opggUrl, type PlayerSort } from '../players'
 import { DRAFT_ROLE_LABELS, RANK_COLORS, ROLE_ORDER, rankTier, type DraftPlayer, type DraftRole, type Role } from '../types'
 
 type Send = (message: ClientMessage) => void
@@ -153,9 +168,9 @@ function DraftRoom({
 
   return (
     <div className="shell draft">
-      {/* On a wide screen the auction block (and the host's controls) stay in a
-          sidebar while the teams and pool scroll past, so a captain can bid
-          without scrolling back up. "The Draft" heads the main column; who
+      {/* On a wide screen the auction block, the captain's own team (and the
+          host's controls) stay in a sidebar while the teams and pool scroll
+          past, so a captain can bid without scrolling back up. "The Draft" heads the main column; who
           you are and Leave head the sidebar, over the same divider line. On a
           narrow screen the auction sits between the two. */}
       <div className="draft__layout">
@@ -163,7 +178,14 @@ function DraftRoom({
           <h1 className="page__title">The Draft</h1>
         </header>
 
-        <DraftStatus state={state} seat={seat} players={players} />
+        {/* What is happening now, and for the host the log of every move
+            beside it. */}
+        <div className={`draft__overview${seat.host ? ' draft__overview--log' : ''}`}>
+          <div className="draft__overview-grid">
+            <DraftStatus state={state} seat={seat} players={players} />
+            {seat.host && <DraftLogPanel log={log} state={state} seat={seat} offset={offset} send={send} />}
+          </div>
+        </div>
 
         <aside className="draft__side" aria-label="The auction">
           <header className="page__head draft__side-head">
@@ -183,9 +205,10 @@ function DraftRoom({
               <LeaveButton host={seat.host} onLeave={leave} />
             </div>
           </header>
-          {/* Pinned under the nav as the page scrolls; the heading is not. The
-              host also gets the draft log under the auction, and the host
-              controls folded into a block at the bottom. */}
+          {/* Pinned under the nav as the page scrolls; the heading is not.
+              Under the auction, a captain's own team, where they can drag
+              players between lanes. The host also gets the host controls,
+              folded into a block at the bottom. */}
           <div ref={sideBody} className={`draft__side-body${seat.host ? ' draft__side-body--host' : ''}`}>
             <Stage
               state={state}
@@ -196,12 +219,17 @@ function DraftRoom({
               opening={opening}
               setOpening={setOpening}
             />
-            {seat.host && (
-              <>
-                <DraftLogPanel log={log} state={state} seat={seat} offset={offset} send={send} />
-                <HostDock state={state} players={players} send={send} />
-              </>
+            {myTeam && seat.team !== null && (
+              <TeamBoard
+                team={myTeam}
+                index={seat.team}
+                state={state}
+                players={players}
+                mine
+                onMove={(from, to) => send({ type: 'move', from, to })}
+              />
             )}
+            {seat.host && <HostDock state={state} players={players} send={send} />}
           </div>
         </aside>
 
@@ -359,8 +387,7 @@ function LeaveButton({ host, onLeave }: { host: boolean; onLeave: () => void }) 
 /**
  * The same parts in the same places all the way through, so nothing jumps:
  * the player on the block (or a blank card the same size), the price, the
- * clock, then the opening bid and bid buttons, which are greyed out when they
- * do not apply.
+ * clock, then the bid buttons, which are greyed out when they do not apply.
  */
 function Stage({
   state,
@@ -384,7 +411,14 @@ function Stage({
   const myTeam = seat.team === null ? null : teams[seat.team]
   const myTurn = status === 'nominating' && seat.team !== null && seat.team === nominator
   const running = status === 'nominating' || status === 'bidding'
-  const clockTotal = auction ? state.bidSeconds : state.nominateSeconds
+  // Each raise gets one 13 s clock: the 3 s when nobody can bid, then the
+  // 10 s bid clock (bids open at the 10 s mark).
+  const clockTotal = auction ? state.bidSeconds + state.lockSeconds : state.nominateSeconds
+  // A paused auction resumes with a fresh lock in front of its time.
+  const frozen =
+    status === 'paused' && state.remaining !== null
+      ? state.remaining + (auction ? state.lockSeconds * 1000 : 0)
+      : null
 
   return (
     <section className="stage card">
@@ -412,27 +446,22 @@ function Stage({
 
         <Clock
           deadline={running ? state.deadline : null}
-          frozen={status === 'paused' ? state.remaining : null}
+          frozen={frozen}
           total={clockTotal}
           offset={offset}
         />
 
         {myTeam && seat.team !== null && (
-          <>
-            <div className={`stage__opening${myTurn ? '' : ' is-off'}`}>
-              <label htmlFor="opening-bid">Opening bid</label>
-              <Stepper
-                id="opening-bid"
-                value={opening}
-                min={1}
-                max={Math.max(1, myTeam.maxBid)}
-                onChange={setOpening}
-                disabled={!myTurn}
-              />
-              <span className="muted">{myTurn ? `max $${myTeam.maxBid}` : 'on your turn'}</span>
-            </div>
-            <BidControls team={myTeam} index={seat.team} state={state} send={send} />
-          </>
+          <BidControls
+            team={myTeam}
+            index={seat.team}
+            state={state}
+            send={send}
+            myTurn={myTurn}
+            opening={opening}
+            setOpening={setOpening}
+            offset={offset}
+          />
         )}
 
         <p className="stage__next">
@@ -440,11 +469,18 @@ function Stage({
           {state.upcoming.length === 0 ? (
             <span>–</span>
           ) : (
-            state.upcoming.map((team, index) => (
-              <span key={index} className="stage__next-team" style={teamColor(teams[team])}>
-                {teams[team].name}
-              </span>
-            ))
+            <span className="stage__next-dots">
+              {state.upcoming.map((team, index) => (
+                <span
+                  key={index}
+                  className="stage__next-team"
+                  style={teamColor(teams[team])}
+                  title={teams[team].name}
+                  role="img"
+                  aria-label={teams[team].name}
+                />
+              ))}
+            </span>
           )}
         </p>
       </div>
@@ -507,112 +543,141 @@ function Clock({
   )
 }
 
-function BidControls({ team, index, state, send }: { team: DraftTeam; index: number; state: DraftState; send: Send }) {
+/**
+ * Three big quick raises (+$1, +$5, +$10, each with the price it bids), then
+ * a row with a raise box between down and up arrows and its Bid button. On
+ * your turn to put a player up, before anyone is on the block, the box sets
+ * the opening bid that Bet in the pool uses instead.
+ */
+function BidControls({
+  team,
+  index,
+  state,
+  send,
+  myTurn,
+  opening,
+  setOpening,
+  offset,
+}: {
+  team: DraftTeam
+  index: number
+  state: DraftState
+  send: Send
+  myTurn: boolean
+  opening: number
+  setOpening: (amount: number) => void
+  offset: number
+}) {
   const auction = state.status === 'bidding' ? state.auction : null
   const lowest = auction ? auction.amount + 1 : 1
-  const [typed, setCustom] = useState(lowest)
-  // Stays above the current bid as others raise it.
-  const custom = Math.max(typed, lowest)
+  // How much the Bid button raises by. It stays a raise, so it follows the
+  // price as others bid.
+  const [raise, setRaise] = useState(1)
+  const setsOpening = myTurn && !auction
 
   let blocked: string | null = null
-  if (!auction) blocked = state.status === 'paused' && state.auction ? 'Paused until the host resumes.' : 'Bidding opens when a player is put up.'
+  if (setsOpening) blocked = `Your turn: hold Bet on a player to open at $${opening}.`
+  else if (!auction) blocked = state.status === 'paused' && state.auction ? 'Paused until the host resumes.' : 'Bidding opens when a player is put up.'
   else if (auction.leader === index) blocked = 'You have the top bid.'
   else if (team.needed === 0) blocked = 'Your team is full.'
   else if (!team.eligible.includes(auction.player)) blocked = 'None of your open lanes fit this player.'
   else if (team.maxBid < lowest) blocked = `Your max bid is $${team.maxBid}.`
+  // After each raise (and the nomination) bids wait 3 seconds, so every
+  // captain sees the new price first. The server holds to it too.
+  const lockLeft = useCountdown(auction ? auction.opensAt : null, offset)
+  const locked = blocked === null && lockLeft > 0
 
   const bid = (amount: number) => send({ type: 'bid', amount })
+  const canBid = blocked === null && !locked
+  // The box holds the opening bid on your turn to put a player up, and the
+  // raise otherwise.
+  const value = setsOpening ? opening : raise
+  const max = setsOpening ? Math.max(1, team.maxBid) : Math.max(1, team.maxBid - (auction?.amount ?? 0))
+  const shown = Math.min(value, max)
+  const setValue = setsOpening ? setOpening : setRaise
+  // The raise can be set while bids are locked, ready for when they open.
+  const boxOff = blocked !== null && !setsOpening
+  const clamp = (amount: number) => Math.max(1, Math.min(max, Math.round(amount) || 1))
+  const target = setsOpening ? opening : (auction?.amount ?? 0) + shown
 
   return (
     <div className="bid">
-      <div className="bid__quick">
-        {[1, 5, 10].map((step) => {
-          const amount = auction ? auction.amount + step : null
-          return (
-            <button
-              key={step}
-              type="button"
-              className="btn btn--accent bid__btn"
-              disabled={blocked !== null || amount === null || amount > team.maxBid}
-              onClick={() => amount !== null && bid(amount)}
-            >
-              {amount === null ? `+$${step}` : `$${amount}`}
-            </button>
-          )
-        })}
-      </div>
+      {/* Why you can't bid, on hover: there is no line of text for it. */}
       <form
-        className="bid__custom"
+        className="bid__form"
+        title={blocked ?? (locked ? 'Bids open again in a moment.' : undefined)}
         onSubmit={(event) => {
           event.preventDefault()
-          if (blocked === null) bid(custom)
+          if (canBid) bid(target)
         }}
       >
-        <Stepper
-          id="custom-bid"
-          value={custom}
-          min={lowest}
-          max={Math.max(lowest, team.maxBid)}
-          onChange={setCustom}
-          disabled={blocked !== null}
-        />
-        <button type="submit" className="btn" disabled={blocked !== null}>
-          Bid ${custom}
-        </button>
+        <div className="bid__quick">
+          {[1, 5, 10].map((step) => {
+            const amount = auction ? auction.amount + step : null
+            return (
+              <button
+                key={step}
+                type="button"
+                className="btn bid__btn"
+                disabled={!canBid || amount === null || amount > team.maxBid}
+                onClick={() => amount !== null && bid(amount)}
+              >
+                <span className="bid__step">+${step}</span>
+                <span className="bid__to">{amount === null ? '–' : `$${amount}`}</span>
+              </button>
+            )
+          })}
+        </div>
+        <div className="bid__custom">
+          <button
+            type="button"
+            className="bid__arrow"
+            aria-label="Down $1"
+            onClick={() => setValue(clamp(shown - 1))}
+            disabled={boxOff || shown <= 1}
+          >
+            <Chevron />
+          </button>
+          <input
+            className="bid__input"
+            type="number"
+            inputMode="numeric"
+            aria-label={setsOpening ? 'Opening bid' : 'Raise by'}
+            min={1}
+            max={max}
+            value={shown}
+            disabled={boxOff}
+            onChange={(event) => setValue(clamp(Number(event.target.value)))}
+          />
+          <button
+            type="button"
+            className="bid__arrow"
+            aria-label="Up $1"
+            onClick={() => setValue(clamp(shown + 1))}
+            disabled={boxOff || shown >= max}
+          >
+            <Chevron up />
+          </button>
+          <button type="submit" className="btn bid__go" disabled={!canBid}>
+            {locked ? `Wait ${Math.ceil(lockLeft / 1000)}s` : `Bid $${Math.max(target, lowest)}`}
+          </button>
+        </div>
       </form>
-      <p className={`bid__note${blocked ? '' : ' is-ready'}`}>{blocked ?? 'Pick a price to raise the bid.'}</p>
-      <p className="bid__max">
-        ${team.money} left · max bid ${team.maxBid}
+      {/* Lined up with the row above: max bid under the raise box, money
+          left under the Bid button. */}
+      <p className="bid__money">
+        <span className="bid__max">max bid ${team.maxBid}</span>
+        <span className="bid__left">${team.money} left</span>
       </p>
     </div>
   )
 }
 
-function Stepper({
-  id,
-  value,
-  min,
-  max,
-  onChange,
-  disabled = false,
-}: {
-  id: string
-  value: number
-  min: number
-  max: number
-  onChange: (value: number) => void
-  disabled?: boolean
-}) {
-  const clamp = (amount: number) => Math.max(min, Math.min(max, Math.round(amount) || min))
+function Chevron({ up = false }: { up?: boolean }) {
   return (
-    <span className={`stepper${disabled ? ' is-off' : ''}`}>
-      <button
-        type="button"
-        aria-label="Less"
-        onClick={() => onChange(clamp(value - 1))}
-        disabled={disabled || value <= min}
-      >
-        −
-      </button>
-      <input
-        id={id}
-        type="number"
-        inputMode="numeric"
-        min={min}
-        max={max}
-        value={value}
-        disabled={disabled}
-        onChange={(event) => onChange(clamp(Number(event.target.value)))}
-      />
-      <button
-        type="button"
-        aria-label="More"
-        onClick={() => onChange(clamp(value + 1))}
-        disabled={disabled || value >= max}
-      >
-        +
-      </button>
-    </span>
+    <svg width={16} height={16} viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+      <path d={up ? 'M2.5 7.5 6 4l3.5 3.5' : 'M2.5 4.5 6 8l3.5-3.5'} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   )
 }
 
@@ -665,8 +730,8 @@ function HostDock({ state, players, send }: { state: DraftState; players: Player
 }
 
 /**
- * Every move as it happens, for the host only: who put whom up, each raise,
- * each sale, and the pauses. On a test server it also has the switch for the
+ * Every move as it happens, for the host only, beside the status strip: who
+ * put whom up, each raise, each sale, and the pauses. On a test server it also has the switch for the
  * bots, which play for every captain who is not here.
  */
 function DraftLogPanel({
@@ -693,6 +758,18 @@ function DraftLogPanel({
     const element = list.current
     if (element && following.current) element.scrollTop = element.scrollHeight
   }, [log])
+
+  // The box changes height as the sidebar fits itself to the screen; keep the
+  // newest line in view when it does.
+  useEffect(() => {
+    const element = list.current
+    if (!element) return
+    const observer = new ResizeObserver(() => {
+      if (following.current) element.scrollTop = element.scrollHeight
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
 
   const setBots = (on: boolean, mine: boolean) => send({ type: 'bots', on, mine })
   const botTeams = bots?.teams.map((team) => state.teams[team]) ?? []
@@ -757,21 +834,33 @@ function DraftLogPanel({
 
 function LogEntry({ line, state, offset }: { line: LogLine; state: DraftState; offset: number }) {
   const team = line.team === null ? null : state.teams[line.team]
-  const time = new Date(line.at - offset).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
-  // The team's name, in its colour, where the line starts with it.
-  const named = team !== null && line.text.startsWith(team.name)
+  // 24-hour time, which is narrower: 19:02:25.
+  const time = new Date(line.at - offset).toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  })
+  // The team's name, in its colour, wherever it is in the line.
+  const at = team === null ? -1 : line.text.lastIndexOf(team.name)
+  const text =
+    team !== null && at !== -1 ? (
+      <>
+        {line.text.slice(0, at)}
+        <strong>{team.name}</strong>
+        {line.text.slice(at + team.name.length)}
+      </>
+    ) : (
+      line.text
+    )
   return (
     <li className={`draft-log__line is-${line.kind}`} style={team ? teamColor(team) : undefined}>
       <time className="draft-log__time">{time}</time>
+      {/* The price leads the line, a space before the rest. */}
       <span className="draft-log__text">
-        {named ? (
-          <>
-            <strong>{team.name}</strong>
-            {line.text.slice(team.name.length)}
-          </>
-        ) : (
-          line.text
-        )}
+        {line.amount !== null && <span className="draft-log__amount">${line.amount}</span>}
+        {line.amount !== null && ' '}
+        {text}
       </span>
     </li>
   )
@@ -897,23 +986,55 @@ function downloadResults(state: DraftState, players: Players) {
 
 // --- teams ----------------------------------------------------------------------
 
+/**
+ * One team: name and money, then a row per lane. In the main grid every team
+ * is shown as it stands. A captain's own team is also in their sidebar
+ * (`onMove` set), where they can drag a player to another lane, swapping
+ * with whoever is there; the server saves it and every page sees it. A red
+ * warning marks a player in a lane they do not play, on every board.
+ */
 function TeamBoard({
   team,
   index,
   state,
   players,
   mine,
+  onMove,
 }: {
   team: DraftTeam
   index: number
   state: DraftState
   players: Players
   mine: boolean
+  onMove?: (from: number, to: number) => void
 }) {
-  const price = new Map(state.sales.map((sale) => [sale.player, sale.amount]))
   const up = state.status === 'nominating' && state.nominator === index
   const leading = state.auction?.leader === index
-  const classes = ['team', 'draft-team', up && 'is-up', leading && 'is-leading', mine && 'is-mine']
+  const editable = onMove !== undefined
+  const classes = [
+    'team',
+    'draft-team',
+    up && 'is-up',
+    leading && 'is-leading',
+    mine && !editable && 'is-mine',
+    editable && 'draft-team--edit',
+  ]
+
+  // A move shows at once, before the server sends it back. Once the server's
+  // lineup changes (the move came back, or a sale landed), it takes over.
+  const serverKey = team.lineup.join('|')
+  const [pending, setPending] = useState<{ base: string; lineup: (string | null)[] } | null>(null)
+  if (pending && pending.base !== serverKey) setPending(null)
+  const lineup = pending?.lineup ?? team.lineup
+
+  const move = (from: number, to: number) => {
+    if (!onMove || from === to || !lineup[from]) return
+    const next = [...lineup]
+    ;[next[from], next[to]] = [next[to], next[from]]
+    setPending({ base: serverKey, lineup: next })
+    onMove(from, to)
+  }
+  const drag = useLaneDrag(lineup, move)
 
   return (
     <article className={classes.filter(Boolean).join(' ')} style={teamColor(team)}>
@@ -921,82 +1042,306 @@ function TeamBoard({
         <div className="team__id">
           <h3 className="team__name">
             {team.name}
-            {mine && <span className="draft-team__you">You</span>}
+            {mine && !editable && <span className="draft-team__you">You</span>}
           </h3>
-          <p className="draft-team__status">
-            {up ? 'Putting a player up' : leading ? 'Top bid' : team.needed === 0 ? 'Full' : `${team.needed} to buy`}
-          </p>
         </div>
-        <div className="draft-team__money">
-          <span className="draft-team__cash">${team.money}</span>
-          <span className="draft-team__max">{team.needed > 0 ? `max bid $${team.maxBid}` : 'done'}</span>
-        </div>
+        {/* The sidebar copy has how-to in a "?" bubble instead of the money,
+            which is in the bid controls above it. Elsewhere: money left. */}
+        {editable ? (
+          <InfoTip label="How to arrange your team" icon="question" placement="down">
+            <span>
+              <strong className="info__title">Drag players to swap lanes.</strong> Hold a player and drop them on
+              another lane; whoever is there takes their place. Every captain sees the change. The arrow keys work
+              too.
+            </span>
+            <span>
+              A red warning means the lane is neither their main nor their secondary role. Fill players fit
+              anywhere.
+            </span>
+          </InfoTip>
+        ) : (
+          <div className="draft-team__money">
+            <span className="draft-team__cash">${team.money}</span>
+            <span className="draft-team__left">left</span>
+          </div>
+        )}
       </header>
-      <ul className="roster draft-team__lanes">
+      <ul ref={drag.list} className={`roster draft-team__lanes${drag.dragging !== null ? ' is-sorting' : ''}`}>
         {ROLE_ORDER.map((lane, slot) => {
-          const id = team.lineup[slot]
+          const id = lineup[slot]
           const player = id ? players.get(id) : undefined
-          if (!player) {
-            return (
-              <li key={lane} className="is-open">
-                <RoleIcon role={lane} size={20} />
-                <span className="roster__player">
-                  <span className="roster__name">Open</span>
-                </span>
-              </li>
-            )
-          }
-          // Lane, rank emblem, Riot ID, then the price and an OP.GG link. The
-          // rank's colour glows faintly from its emblem across the row.
-          const tier = rankTier(player.peakRank)
-          const [name, tag] = player.summonerName.split('#')
+          const tier = player ? rankTier(player.peakRank) : null
           const glow = { '--rank-color': tier ? RANK_COLORS[tier] : 'transparent' } as CSSProperties
           return (
-            <li key={lane} className="draft-team__filled" style={glow}>
+            <li key={lane} className={player ? 'draft-team__filled' : 'is-open'} style={player ? glow : undefined}>
+              {/* The lane stays put; the player beside it is what moves. */}
               <RoleIcon role={lane} size={20} />
-              {tier ? (
-                <img
-                  className="draft-team__rank"
-                  src={`/icons/ranks/${tier}.png`}
-                  alt={player.peakRank}
-                  title={player.peakRank}
-                  width={28}
-                  height={28}
+              {player ? (
+                <LanePlayer
+                  key={player.id}
+                  player={player}
+                  lane={lane}
+                  captain={player.id === team.captain}
+                  editable={editable}
+                  drag={drag}
+                  slot={slot}
                 />
               ) : (
-                <span className="draft-team__rank" />
-              )}
-              <span className="roster__player">
-                <span className="roster__name">
-                  <span className="draft-team__riot-id">
-                    {name}
-                    {tag && <span className="draft-team__tag">#{tag}</span>}
+                <span key="open" className="draft-team__who" style={drag.style(slot)}>
+                  <span className="roster__player">
+                    <span className="roster__name">Open</span>
                   </span>
-                  {id === team.captain && (
-                    <>
-                      <CrownMark size={11} className="crown-tag" />
-                      <span className="sr-only">(captain)</span>
-                    </>
-                  )}
                 </span>
-              </span>
-              {price.has(player.id) && <span className="draft-team__price">${price.get(player.id)}</span>}
-              <a
-                className="opgg-btn opgg-btn--sm"
-                href={opggUrl(name, tag)}
-                target="_blank"
-                rel="noreferrer"
-                title="OP.GG profile"
-              >
-                <User size={16} />
-                <span className="sr-only">{name}'s OP.GG profile, opens in a new tab</span>
-              </a>
+              )}
             </li>
           )
         })}
       </ul>
     </article>
   )
+}
+
+/**
+ * A drafted player in their lane: Riot ID (no #tag; it is the tooltip), a
+ * crown for the captain, a warning if the lane is not theirs, then on the
+ * right their rank emblem, main and secondary roles in silver, and an OP.GG
+ * link. The rank's colour glows faintly from the emblem. What they cost is in the results
+ * export, not here.
+ */
+function LanePlayer({
+  player,
+  lane,
+  captain,
+  editable,
+  drag,
+  slot,
+}: {
+  player: DraftPlayer
+  lane: Role
+  captain: boolean
+  editable: boolean
+  drag: LaneDrag
+  slot: number
+}) {
+  const tier = rankTier(player.peakRank)
+  const [name, tag] = player.summonerName.split('#')
+  const fits = playsLane(player, lane)
+  const where = `${name}, in ${DRAFT_ROLE_LABELS[lane]}`
+
+  return (
+    <span
+      className={`draft-team__who${editable ? ' is-draggable' : ''}${drag.dragging === slot ? ' is-dragging' : ''}`}
+      style={drag.style(slot)}
+      data-player={player.id}
+      {...(editable && {
+        tabIndex: 0,
+        role: 'group',
+        'aria-roledescription': 'movable player',
+        'aria-label': `${where}${fits ? '' : ', out of position'}. Drag, or press the up and down arrows, to swap lanes.`,
+        title: 'Drag to another lane, or use the arrow keys',
+        onPointerDown: (event: ReactPointerEvent<HTMLElement>) => drag.press(event, slot),
+        onKeyDown: (event: KeyboardEvent<HTMLElement>) => drag.key(event, slot, player.id),
+      })}
+    >
+      <span className="roster__player">
+        <span className="roster__name">
+          <span className="draft-team__riot-id" title={player.summonerName}>
+            {name}
+          </span>
+          {captain && (
+            <>
+              <CrownMark size={11} className="crown-tag" />
+              <span className="sr-only">(captain)</span>
+            </>
+          )}
+          {!fits && (
+            <span
+              className="draft-team__danger"
+              title={`Out of position: ${name} does not play ${DRAFT_ROLE_LABELS[lane]}`}
+            >
+              <Danger size={15} />
+              <span className="sr-only">(out of position)</span>
+            </span>
+          )}
+        </span>
+      </span>
+      {tier ? (
+        <img
+          className="draft-team__rank"
+          src={`/icons/ranks/${tier}.png`}
+          alt={player.peakRank}
+          title={player.peakRank}
+          width={28}
+          height={28}
+          draggable={false}
+        />
+      ) : (
+        <span className="draft-team__rank" />
+      )}
+      <PlayerRole role={player.mainRole} kind="main" />
+      <PlayerRole role={player.secondaryRole} kind="secondary" />
+      <a
+        className="opgg-btn opgg-btn--sm"
+        href={opggUrl(name, tag)}
+        target="_blank"
+        rel="noreferrer"
+        title="OP.GG profile"
+        draggable={false}
+      >
+        <User size={16} />
+        <span className="sr-only">{name}'s OP.GG profile, opens in a new tab</span>
+      </a>
+    </span>
+  )
+}
+
+/** Mouse and pen start a drag after this much movement while held. */
+const DRAG_START_PX = 4
+/** A finger has to rest this long first, so a swipe still scrolls the page. */
+const TOUCH_HOLD_MS = 250
+
+type LaneDrag = ReturnType<typeof useLaneDrag>
+
+/**
+ * Dragging players between the five lanes of a team, like reordering a
+ * server list: the player follows the pointer, and the one in the lane it is
+ * over slides into the lane it left. Letting go swaps them; Escape puts it
+ * back. With the keyboard, the arrows swap with the lane above or below.
+ */
+function useLaneDrag(lineup: (string | null)[], move: (from: number, to: number) => void) {
+  const list = useRef<HTMLUListElement>(null)
+  const [drag, setDrag] = useState<{ from: number; over: number; dy: number; tops: number[] } | null>(null)
+  // After a drop, the player lands in its new lane from where it was let go.
+  const [settle, setSettle] = useState<{ slot: number; offset: number } | null>(null)
+  const focusId = useRef<string | null>(null)
+  const live = useRef(drag)
+  const moveRef = useRef(move)
+  useLayoutEffect(() => {
+    live.current = drag
+    moveRef.current = move
+  })
+
+  useEffect(() => {
+    if (!settle) return
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setSettle(null))
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [settle])
+
+  // A player moved with the keys keeps the focus in their new lane.
+  useLayoutEffect(() => {
+    const id = focusId.current
+    if (!id) return
+    focusId.current = null
+    list.current?.querySelector<HTMLElement>(`[data-player="${CSS.escape(id)}"]`)?.focus()
+  }, [lineup])
+
+  const press = (event: ReactPointerEvent<HTMLElement>, slot: number) => {
+    if (event.button !== 0 || (event.target as HTMLElement).closest('a')) return
+    const element = list.current
+    if (!element) return
+    const startX = event.clientX
+    const startY = event.clientY
+    const touch = event.pointerType === 'touch'
+    const pointer = event.pointerId
+    let started = false
+    let lastY = startY
+
+    const begin = () => {
+      started = true
+      const rows = Array.from(element.children) as HTMLElement[]
+      const tops = rows.map((row) => row.offsetTop)
+      setDrag({ from: slot, over: slot, dy: lastY - startY, tops })
+    }
+    const timer = touch ? window.setTimeout(begin, TOUCH_HOLD_MS) : 0
+
+    const onMove = (moved: PointerEvent) => {
+      if (moved.pointerId !== pointer) return
+      lastY = moved.clientY
+      if (!started) {
+        const far = Math.hypot(moved.clientX - startX, moved.clientY - startY)
+        if (touch) {
+          // Moving before the hold is up is a scroll, not a drag.
+          if (far > 8) finish(false)
+          return
+        }
+        if (far < DRAG_START_PX) return
+        begin()
+      }
+      setDrag((current) => {
+        if (!current) return current
+        const { tops, from } = current
+        const dy = Math.min(Math.max(moved.clientY - startY, tops[0] - tops[from]), tops[tops.length - 1] - tops[from])
+        const at = tops[from] + dy
+        let over = 0
+        tops.forEach((top, index) => {
+          if (Math.abs(top - at) < Math.abs(tops[over] - at)) over = index
+        })
+        return { ...current, dy, over }
+      })
+    }
+    // While dragging with a finger, the page must not scroll under it.
+    const onTouchMove = (touchEvent: TouchEvent) => {
+      if (started) touchEvent.preventDefault()
+    }
+    const onKey = (keyEvent: globalThis.KeyboardEvent) => {
+      if (keyEvent.key === 'Escape') finish(false)
+    }
+    const finish = (drop: boolean) => {
+      window.clearTimeout(timer)
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onCancel)
+      window.removeEventListener('touchmove', onTouchMove)
+      window.removeEventListener('keydown', onKey)
+      const current = live.current
+      if (started && current) {
+        const { from, over, dy, tops } = current
+        if (drop && over !== from) {
+          moveRef.current(from, over)
+          setSettle({ slot: over, offset: tops[from] + dy - tops[over] })
+        } else {
+          setSettle({ slot: from, offset: dy })
+        }
+      }
+      setDrag(null)
+    }
+    const onUp = (upEvent: PointerEvent) => {
+      if (upEvent.pointerId === pointer) finish(true)
+    }
+    const onCancel = (cancelEvent: PointerEvent) => {
+      if (cancelEvent.pointerId === pointer) finish(false)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onCancel)
+    window.addEventListener('touchmove', onTouchMove, { passive: false })
+    window.addEventListener('keydown', onKey)
+  }
+
+  const key = (event: KeyboardEvent<HTMLElement>, slot: number, id: string) => {
+    if (event.target !== event.currentTarget) return
+    const to = event.key === 'ArrowUp' ? slot - 1 : event.key === 'ArrowDown' ? slot + 1 : null
+    if (to === null) return
+    event.preventDefault()
+    if (to < 0 || to >= lineup.length) return
+    focusId.current = id
+    move(slot, to)
+  }
+
+  /** Where the player in `slot` is drawn right now. */
+  const style = (slot: number): CSSProperties | undefined => {
+    if (drag) {
+      if (slot === drag.from) return { transform: `translateY(${drag.dy}px)`, transition: 'none' }
+      if (slot === drag.over) return { transform: `translateY(${drag.tops[drag.from] - drag.tops[drag.over]}px)` }
+      return undefined
+    }
+    if (settle?.slot === slot) return { transform: `translateY(${settle.offset}px)`, transition: 'none' }
+    return undefined
+  }
+
+  return { list, press, key, style, dragging: drag?.from ?? null }
 }
 
 // --- pool -----------------------------------------------------------------------
@@ -1016,25 +1361,17 @@ function Pool({
   onNominate: (player: string) => void
   opening: number
 }) {
-  const [sortIndex, setSortIndex] = useState(2)
-  const sort = PLAYER_SORTS[sortIndex]
+  const [sortBy, setSortBy] = useState<PlayerSort>('rank')
+  const sort = PLAYER_SORTS[sortBy]
   const taken = new Set(state.teams.flatMap((team) => team.roster))
   // Lanes switched on in the filter. Players who fit them are lit and move to
   // the top (mains, then secondaries, then the rest, each group in the chosen
   // sort); the others are dimmed rather than hidden.
-  const [lanes, setLanes] = useState<ReadonlySet<Role>>(() => new Set(ROLE_ORDER))
-  const toggleLane = (lane: Role) =>
-    setLanes((current) => {
-      const next = new Set(current)
-      if (next.has(lane)) next.delete(lane)
-      else next.add(lane)
-      return next
-    })
-  const pool = [...players.values()]
-    .filter((player) => !taken.has(player.id))
-    .toSorted(sort.compare)
-    .map((player) => ({ player, match: laneMatch(player, lanes) }))
-    .toSorted((a, b) => MATCH_ORDER[a.match] - MATCH_ORDER[b.match])
+  const [lanes, toggleLane] = useLanes()
+  const pool = byLaneMatch(
+    [...players.values()].filter((player) => !taken.has(player.id)).toSorted(sort.compare),
+    lanes,
+  )
 
   return (
     <section className="draft__section">
@@ -1043,23 +1380,8 @@ function Pool({
           Pool <span className="draft__count">{pool.length} left</span>
         </h2>
         <div className="pool__tools">
-          <div className="lane-filter" role="group" aria-label="Show players for these lanes">
-            {ROLE_ORDER.map((lane) => (
-              <button
-                key={lane}
-                type="button"
-                className="lane-filter__btn"
-                aria-pressed={lanes.has(lane)}
-                onClick={() => toggleLane(lane)}
-              >
-                <RoleIcon role={lane} size={22} />
-              </button>
-            ))}
-          </div>
-          <button type="button" className="btn sort-btn" onClick={() => setSortIndex((sortIndex + 1) % PLAYER_SORTS.length)}>
-            <span className="sr-only">Sort by: </span>
-            {sort.label}
-          </button>
+          <LaneFilter lanes={lanes} onToggle={toggleLane} />
+          <SortSwitch value={sortBy} onChange={setSortBy} />
         </div>
       </header>
       {pool.length === 0 ? (
@@ -1088,18 +1410,6 @@ function Pool({
   )
 }
 
-/** How well a player fits the lanes switched on; Fill counts as every lane. */
-type LaneMatch = 'main' | 'secondary' | 'none'
-
-const MATCH_ORDER: Record<LaneMatch, number> = { main: 0, secondary: 1, none: 2 }
-
-function laneMatch(player: DraftPlayer, lanes: ReadonlySet<Role>): LaneMatch {
-  const on = (role: DraftRole | null) => role !== null && (role === 'fill' ? lanes.size > 0 : lanes.has(role))
-  if (on(player.mainRole)) return 'main'
-  if (on(player.secondaryRole)) return 'secondary'
-  return 'none'
-}
-
 function PoolCard({
   player,
   blocked,
@@ -1125,8 +1435,7 @@ function PoolCard({
   const classes = [
     'pool-card',
     blocked && 'is-blocked',
-    match === 'secondary' && 'is-secondary-match',
-    match === 'none' && 'is-filtered-out',
+    laneMatchClass(match),
     onBlock && 'is-on-block',
     onNominate && 'is-pickable',
   ]
@@ -1261,6 +1570,21 @@ function HoldToBet({
         Bet
       </span>
     </button>
+  )
+}
+
+/**
+ * A drafted player's main (gold) or secondary (silver) role on their team
+ * row. It always takes its space, so the columns line up down the team.
+ */
+function PlayerRole({ role, kind }: { role: DraftRole | null; kind: 'main' | 'secondary' }) {
+  const word = kind === 'main' ? 'Main' : 'Secondary'
+  const label = role ? `${word}: ${DRAFT_ROLE_LABELS[role]}` : `No ${word.toLowerCase()} role`
+  return (
+    <span className={`draft-team__role draft-team__role--${kind}`} title={label}>
+      {role === 'fill' ? <FillIcon /> : role ? <RoleIcon role={role} size={18} /> : null}
+      <span className="sr-only">{label}</span>
+    </span>
   )
 }
 

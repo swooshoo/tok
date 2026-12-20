@@ -3,7 +3,7 @@
 // dev site straight away, and pushing it updates the published one.
 
 import csv from '../../backend/data/players.csv?raw'
-import { DRAFT_ROLE_ORDER, RANK_COLORS, rankTier, type DraftPlayer, type DraftRole } from './types'
+import { RANK_COLORS, rankTier, type DraftPlayer, type DraftRole } from './types'
 
 /** Ways people write each lane, lower case. */
 const ROLE_NAMES: Record<DraftRole, string[]> = {
@@ -34,18 +34,15 @@ const RANK_ORDER = Object.keys(RANK_COLORS)
 /** Unranked comes out as -1, below everyone. */
 const rankIndex = (player: DraftPlayer) => RANK_ORDER.indexOf(rankTier(player.peakRank) ?? '')
 
-/** No role given goes last. */
-const roleIndex = ({ mainRole }: DraftPlayer) =>
-  mainRole ? DRAFT_ROLE_ORDER.indexOf(mainRole) : DRAFT_ROLE_ORDER.length
-
 const byName: Compare = (a, b) => a.summonerName.localeCompare(b.summonerName)
 
-/** The ways to list players, in the order the sort button steps through them. */
-export const PLAYER_SORTS: { label: string; compare: Compare }[] = [
-  { label: 'Name', compare: byName },
-  { label: 'Rank', compare: (a, b) => rankIndex(a) - rankIndex(b) || byName(a, b) },
-  { label: 'Role', compare: (a, b) => roleIndex(a) - roleIndex(b) || byName(a, b) },
-]
+export type PlayerSort = 'rank' | 'name'
+
+/** The ways to list players, in the order the sort switch shows them. */
+export const PLAYER_SORTS: Record<PlayerSort, { label: string; compare: Compare }> = {
+  rank: { label: 'Rank', compare: (a, b) => rankIndex(a) - rankIndex(b) || byName(a, b) },
+  name: { label: 'Name', compare: byName },
+}
 
 function readPlayers(text: string): DraftPlayer[] {
   const [header = [], ...rows] = parseCsv(text)
