@@ -136,12 +136,6 @@ export function rankTier(rank: string): string | null {
   return tier in RANK_COLORS ? tier : null
 }
 
-export function sortByRole(players: Player[]): Player[] {
-  return [...players].sort(
-    (a, b) => ROLE_ORDER.indexOf(a.role) - ROLE_ORDER.indexOf(b.role),
-  )
-}
-
 export const MATCH_STATES: MatchState[] = ['pending', 'scheduled', 'live', 'complete']
 
 export const MATCH_STATE_LABELS: Record<MatchState, string> = {

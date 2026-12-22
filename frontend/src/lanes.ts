@@ -1,8 +1,8 @@
 // The lane filter shared by the draft pool and the Rosters page.
 
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 
-import { ROLE_ORDER, type DraftPlayer, type DraftRole, type Role } from './types'
+import { RANK_COLORS, ROLE_ORDER, rankTier, type DraftPlayer, type DraftRole, type Role } from './types'
 
 /**
  * How well a player fits the lanes switched on in the lane filter: their main
@@ -57,4 +57,10 @@ export function useLanes() {
       return next
     })
   return [lanes, toggle] as const
+}
+
+/** A team row's faint glow in the colour of the player's rank. */
+export function laneGlow(player: DraftPlayer) {
+  const tier = rankTier(player.peakRank)
+  return { '--rank-color': tier ? RANK_COLORS[tier] : 'transparent' } as CSSProperties
 }

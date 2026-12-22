@@ -12,7 +12,8 @@ import {
 } from 'react'
 
 import { DraftPlayerCard, FillIcon } from '../components/DraftPlayerCard'
-import { CrownMark, Danger, User } from '../components/icons'
+import { CrownMark, User } from '../components/icons'
+import { LanePlayerInfo } from '../components/LanePlayer'
 import { RoleIcon } from '../components/RoleIcon'
 import { InfoTip } from '../components/InfoTip'
 import { LaneFilter } from '../components/LaneFilter'
@@ -30,7 +31,7 @@ import {
   type Seat,
   type Snapshot,
 } from '../draft'
-import { byLaneMatch, laneMatchClass, playsLane, useLanes, type LaneMatch } from '../lanes'
+import { byLaneMatch, laneGlow, laneMatchClass, playsLane, useLanes, type LaneMatch } from '../lanes'
 import { PLAYER_SORTS, opggUrl, type PlayerSort } from '../players'
 import { DRAFT_ROLE_LABELS, RANK_COLORS, ROLE_ORDER, rankTier, type DraftPlayer, type DraftRole, type Role } from '../types'
 
@@ -1128,10 +1129,8 @@ function TeamBoard({
         {ROLE_ORDER.map((lane, slot) => {
           const id = lineup[slot]
           const player = id ? players.get(id) : undefined
-          const tier = player ? rankTier(player.peakRank) : null
-          const glow = { '--rank-color': tier ? RANK_COLORS[tier] : 'transparent' } as CSSProperties
           return (
-            <li key={lane} className={player ? 'draft-team__filled' : 'is-open'} style={player ? glow : undefined}>
+            <li key={lane} className={player ? 'draft-team__filled' : 'is-open'} style={player && laneGlow(player)}>
               {/* The lane stays put; the player beside it is what moves. */}
               <RoleIcon role={lane} size={20} />
               {player ? (
@@ -1160,11 +1159,9 @@ function TeamBoard({
 }
 
 /**
- * A drafted player in their lane: Riot ID (no #tag; it is the tooltip), a
- * crown for the captain, a warning if the lane is not theirs, then on the
- * right their rank emblem, main and secondary roles in silver, and an OP.GG
- * link. The rank's colour glows faintly from the emblem. What they cost is in the results
- * export, not here.
+ * A drafted player in their lane (`LanePlayerInfo`, shared with the Rosters
+ * page), which the captain can drag on their own team. What they cost is in
+ * the results export, not here.
  */
 function LanePlayer({
   player,
@@ -1181,8 +1178,7 @@ function LanePlayer({
   drag: LaneDrag
   slot: number
 }) {
-  const tier = rankTier(player.peakRank)
-  const [name, tag] = player.summonerName.split('#')
+  const [name] = player.summonerName.split('#')
   const fits = playsLane(player, lane)
   const where = `${name}, in ${DRAFT_ROLE_LABELS[lane]}`
 
@@ -1201,54 +1197,7 @@ function LanePlayer({
         onKeyDown: (event: KeyboardEvent<HTMLElement>) => drag.key(event, slot, player.id),
       })}
     >
-      <span className="roster__player">
-        <span className="roster__name">
-          <span className="draft-team__riot-id" title={player.summonerName}>
-            {name}
-          </span>
-          {captain && (
-            <>
-              <CrownMark size={11} className="crown-tag" />
-              <span className="sr-only">(captain)</span>
-            </>
-          )}
-          {!fits && (
-            <span
-              className="draft-team__danger"
-              title={`Out of position: ${name} does not play ${DRAFT_ROLE_LABELS[lane]}`}
-            >
-              <Danger size={15} />
-              <span className="sr-only">(out of position)</span>
-            </span>
-          )}
-        </span>
-      </span>
-      {tier ? (
-        <img
-          className="draft-team__rank"
-          src={`/icons/ranks/${tier}.png`}
-          alt={player.peakRank}
-          title={player.peakRank}
-          width={28}
-          height={28}
-          draggable={false}
-        />
-      ) : (
-        <span className="draft-team__rank" />
-      )}
-      <PlayerRole role={player.mainRole} kind="main" />
-      <PlayerRole role={player.secondaryRole} kind="secondary" />
-      <a
-        className="opgg-btn opgg-btn--sm"
-        href={opggUrl(name, tag)}
-        target="_blank"
-        rel="noreferrer"
-        title="OP.GG profile"
-        draggable={false}
-      >
-        <User size={16} />
-        <span className="sr-only">{name}'s OP.GG profile, opens in a new tab</span>
-      </a>
+      <LanePlayerInfo player={player} lane={lane} captain={captain} />
     </span>
   )
 }
@@ -1631,20 +1580,6 @@ function HoldToBet({
   )
 }
 
-/**
- * A drafted player's main (gold) or secondary (silver) role on their team
- * row. It always takes its space, so the columns line up down the team.
- */
-function PlayerRole({ role, kind }: { role: DraftRole | null; kind: 'main' | 'secondary' }) {
-  const word = kind === 'main' ? 'Main' : 'Secondary'
-  const label = role ? `${word}: ${DRAFT_ROLE_LABELS[role]}` : `No ${word.toLowerCase()} role`
-  return (
-    <span className={`draft-team__role draft-team__role--${kind}`} title={label}>
-      {role === 'fill' ? <FillIcon /> : role ? <RoleIcon role={role} size={18} /> : null}
-      <span className="sr-only">{label}</span>
-    </span>
-  )
-}
 
 function RoleChip({ role }: { role: DraftRole | null }) {
   if (!role) return null

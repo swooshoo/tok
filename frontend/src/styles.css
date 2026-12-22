@@ -1034,17 +1034,6 @@ button {
   }
 }
 
-/* On the Rosters page a team is framed in its own colour. */
-.rosters--teams .team,
-.rosters--teams .team:hover {
-  border: 3px solid var(--team-color);
-}
-
-/* With nobody on the team yet, the banner's rule would double the frame. */
-.rosters--teams .team:has(.roster:empty) .team__head {
-  border-bottom: 0;
-}
-
 .team__head {
   display: flex;
   align-items: center;
@@ -1057,17 +1046,18 @@ button {
     var(--surface-2);
 }
 
+/* The team's three-letter tag, in a box of its colour, left of the name. */
 .team__crest {
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 46px;
-  border-radius: 10px;
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
   border: 1px solid color-mix(in srgb, var(--team-color) 55%, transparent);
   background: color-mix(in srgb, var(--team-color) var(--crest-mix), var(--crest-base));
   font-family: var(--display);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--crest-text);
@@ -1545,8 +1535,8 @@ button {
 }
 
 .team--compact .team__crest {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border-radius: 8px;
   font-size: 11px;
 }
@@ -1568,17 +1558,15 @@ button {
   padding: 7px 14px;
 }
 
+.team--compact .team-row__link {
+  gap: 10px;
+  margin: -7px -14px;
+  padding: 7px 14px;
+}
+
 .team--compact .roster__name {
   gap: 5px;
   font-size: 13px;
-}
-
-.team--compact .roster__summoner {
-  font-size: 11px;
-}
-
-.team--compact .roster__rank {
-  font-size: 11px;
 }
 
 .crown-slot__label {
@@ -3384,6 +3372,41 @@ button {
     0 0 0 1px color-mix(in srgb, var(--team-color) 70%, transparent),
     0 12px 28px rgba(0, 0, 0, 0.5);
   cursor: grabbing;
+}
+
+/* On the Rosters page each player's row is a link to their OP.GG. It
+   covers the row's padding, so the whole row is clickable, and the rank's
+   glow comes from the emblem at the far right. */
+.team-row__link {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  align-self: stretch;
+  margin: -9px -18px;
+  padding: 9px 18px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 0.15s ease;
+}
+
+.team-row__link:hover {
+  background-color: rgba(255, 255, 255, 0.045);
+}
+
+.team-row__link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.draft-team__filled:has(.team-row__link) {
+  background: radial-gradient(
+    circle at calc(100% - 32px) 50%,
+    color-mix(in srgb, var(--rank-color) 20%, transparent) 0,
+    color-mix(in srgb, var(--rank-color) 7%, transparent) 90px,
+    transparent 220px
+  );
 }
 
 /* Out of position: a lane the player does not play. */

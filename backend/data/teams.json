@@ -25,11 +25,11 @@
         "isCaptain": false
       },
       {
-        "id": "aln-porcelainplate",
-        "displayName": "Tim",
-        "summonerName": "PorcelainPlate#NA1",
+        "id": "aln-prodlax",
+        "displayName": "Derek M.",
+        "summonerName": "Prodlax#NA1",
         "role": "mid",
-        "rank": "Silver",
+        "rank": "Gold",
         "isCaptain": false
       },
       {
@@ -41,11 +41,11 @@
         "isCaptain": true
       },
       {
-        "id": "aln-emmazing",
-        "displayName": "Emma",
-        "summonerName": "Emmazing#can",
+        "id": "aln-porcelainplate",
+        "displayName": "Tim",
+        "summonerName": "PorcelainPlate#NA1",
         "role": "support",
-        "rank": "Platinum",
+        "rank": "Silver",
         "isCaptain": false
       }
     ]
@@ -103,8 +103,8 @@
   },
   {
     "id": "team-preston",
-    "name": "Team Preston",
-    "tag": "PRE",
+    "name": "The Bollectors",
+    "tag": "BOL",
     "color": "#f62323",
     "motto": "",
     "wins": 0,
@@ -186,11 +186,11 @@
         "isCaptain": true
       },
       {
-        "id": "ben-prodlax",
-        "displayName": "Derek M.",
-        "summonerName": "Prodlax#NA1",
+        "id": "ben-emmazing",
+        "displayName": "Emma",
+        "summonerName": "Emmazing#can",
         "role": "bot",
-        "rank": "Gold",
+        "rank": "Platinum",
         "isCaptain": false
       },
       {

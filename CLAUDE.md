@@ -29,9 +29,10 @@ new session can pick up where the last one stopped.
   (Alan's list). Two changes were made after the draft: Kendrick (meken,
   a reserve) joined Team Preston in place of Nicolas Bourbaki, who moved
   to Team Elliot, and donkatsucombo left the tournament and was taken out
-  of `players.csv`. Alan's list said "Mid: Prodlax" and "Supp: Dave Han";
-  Prodlax is on Team Ben and Dave Han did not sign up, so his drafted
-  PorcelainPlate and Emmazing hold those lanes.
+  of `players.csv`. Then Emmazing (Team Alan) and Prodlax (Team Ben) were
+  traded: Prodlax plays mid for Alan as his list says, PorcelainPlate takes
+  support (Alan's list names a "Dave Han", who did not sign up), and
+  Emmazing takes Prodlax's bot lane on Team Ben until Ben says otherwise.
 
 ## Font
 
@@ -117,10 +118,23 @@ one line below it.
 
 ## Rosters (`/rosters`, `RostersPage.tsx`)
 
-- "Teams" (the six teams, each framed in its own colour), a divider, then
+- "Teams" (the six teams), a divider, then
   "Players" and "Reserves". All three have the same header and are three cards
   across (two under 960px, one under 720px). The "Rosters" eyebrow, the intro
   blurb and the team and player counts were removed at the user's request.
+- Team cards (2026-12-22, user's request) look like the draft page's team
+  boards: the three-letter tag (a box in the team's colour), the name and
+  W–L in the banner (no money), then one row per lane
+  with the same player row (`LanePlayerInfo` in `components/LanePlayer.tsx`,
+  shared with the draft): Riot ID, captain crown, out-of-position warning,
+  main and secondary role, then the rank emblem on the far right with its
+  glow. There is no OP.GG button: the whole row (`.team-row__link`) links
+  to OP.GG, like the Players cards (user's request; `linked` on
+  `LanePlayerInfo`). The draft page keeps its button and order. Roles come
+  from the player's row in `players.csv`, matched by Riot ID. Real names and
+  rank text are gone from the card. Team Preston was renamed "The
+  Bollectors" (tag BOL) on 2026-12-22, in `teams.json` only; its id stays
+  `team-preston`.
 - The sort switch by "Players" (`SortSwitch`, shared with the draft pool)
   picks Rank (low to high) or Name (the default here). Sorting by role was
   removed on 2026-12-19. It is a "liquid" pill in the flat role-icon gold
