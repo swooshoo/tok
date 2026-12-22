@@ -17,11 +17,21 @@ new session can pick up where the last one stopped.
 - `backend/data/*.json` is the live tournament and ships on push. On
   2026-12-19 the test data (pro teams like T1 and BLG, with results) was
   replaced at the user's request: `teams.json` holds the six captain teams
-  (Team Alan, Team Elliot, ... in draft order, draft colours, 0-0, no
-  players), and `bracket.json` is empty (every Swiss match TBD, semifinals
+  (Team Alan, Team Elliot, ... in draft order, draft colours, 0-0), and
+  `bracket.json` is empty (every Swiss match TBD, semifinals
   "Swiss · 1st" v "Swiss · 4th" and 2nd v 3rd, final "Semifinal 1/2
   winner"). Until a team is placed, the Result column shows blank slots: a
   Top 4 card and an "Out" card for the other two, with the tie-break button.
+- Rosters after the draft (2026-12-22, user's request): `teams.json` holds
+  each team's five players in lane order (top, jungle, mid, bot, support),
+  with the name, Riot ID and peak rank from `players.csv`. Lanes follow the
+  draft page, except Team Preston (Preston's own list) and Team Alan
+  (Alan's list). Two changes were made after the draft: Kendrick (meken,
+  a reserve) joined Team Preston in place of Nicolas Bourbaki, who moved
+  to Team Elliot, and donkatsucombo left the tournament and was taken out
+  of `players.csv`. Alan's list said "Mid: Prodlax" and "Supp: Dave Han";
+  Prodlax is on Team Ben and Dave Han did not sign up, so his drafted
+  PorcelainPlate and Emmazing hold those lanes.
 
 ## Font
 
@@ -132,7 +142,8 @@ one line below it.
   bundled into the site (no API route). The user wants this one file to feed
   both this grid and the later draft page. As of 2026-12-06 it
   holds the real sign-ups: 30 players (six teams of five) and 3 reserves, who
-  get their own section. The sign-up form's dates, comments and current rank
+  get their own section (2 reserves since 2026-12-22, see the rosters note
+  above). The sign-up form's dates, comments and current rank
   were left out on purpose, and last names cut to initials, because the whole
   file is published.
 

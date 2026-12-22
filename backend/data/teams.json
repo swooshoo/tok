@@ -7,7 +7,48 @@
     "motto": "",
     "wins": 0,
     "losses": 0,
-    "players": []
+    "players": [
+      {
+        "id": "aln-sp4cearc",
+        "displayName": "Alex R.",
+        "summonerName": "sp4ceARC#NA1",
+        "role": "top",
+        "rank": "Silver",
+        "isCaptain": false
+      },
+      {
+        "id": "aln-kingclueless",
+        "displayName": "David J.",
+        "summonerName": "KingClueless#NA1",
+        "role": "jungle",
+        "rank": "Challenger",
+        "isCaptain": false
+      },
+      {
+        "id": "aln-porcelainplate",
+        "displayName": "Tim",
+        "summonerName": "PorcelainPlate#NA1",
+        "role": "mid",
+        "rank": "Silver",
+        "isCaptain": false
+      },
+      {
+        "id": "aln-shanya",
+        "displayName": "Alan Y.",
+        "summonerName": "Shanya#NA1",
+        "role": "bot",
+        "rank": "Diamond",
+        "isCaptain": true
+      },
+      {
+        "id": "aln-emmazing",
+        "displayName": "Emma",
+        "summonerName": "Emmazing#can",
+        "role": "support",
+        "rank": "Platinum",
+        "isCaptain": false
+      }
+    ]
   },
   {
     "id": "team-elliot",
@@ -17,7 +58,48 @@
     "motto": "",
     "wins": 0,
     "losses": 0,
-    "players": []
+    "players": [
+      {
+        "id": "ell-elliot",
+        "displayName": "Elliot K.",
+        "summonerName": "Elliot#KlM",
+        "role": "top",
+        "rank": "Emerald",
+        "isCaptain": true
+      },
+      {
+        "id": "ell-vacationsports",
+        "displayName": "Mark C.",
+        "summonerName": "vacationsports#ISSY",
+        "role": "jungle",
+        "rank": "Gold",
+        "isCaptain": false
+      },
+      {
+        "id": "ell-dodged",
+        "displayName": "Immanuel",
+        "summonerName": "dodged#sk1",
+        "role": "mid",
+        "rank": "Diamond",
+        "isCaptain": false
+      },
+      {
+        "id": "ell-rockdaworld",
+        "displayName": "Steven H.",
+        "summonerName": "rockdaworld#bonk",
+        "role": "bot",
+        "rank": "Master",
+        "isCaptain": false
+      },
+      {
+        "id": "ell-nicolas-bourbaki",
+        "displayName": "Noah L.",
+        "summonerName": "Nicolas Bourbaki#116",
+        "role": "support",
+        "rank": "Gold",
+        "isCaptain": false
+      }
+    ]
   },
   {
     "id": "team-preston",
@@ -27,7 +109,48 @@
     "motto": "",
     "wins": 0,
     "losses": 0,
-    "players": []
+    "players": [
+      {
+        "id": "pre-prestosterone",
+        "displayName": "Preston O.",
+        "summonerName": "PRESTOSTERONE#muscl",
+        "role": "top",
+        "rank": "Emerald",
+        "isCaptain": true
+      },
+      {
+        "id": "pre-meken",
+        "displayName": "Kendrick M.",
+        "summonerName": "meken#NA1",
+        "role": "jungle",
+        "rank": "Platinum",
+        "isCaptain": false
+      },
+      {
+        "id": "pre-jebbah",
+        "displayName": "Jebbah",
+        "summonerName": "Jebbah#CHALK",
+        "role": "mid",
+        "rank": "Master",
+        "isCaptain": false
+      },
+      {
+        "id": "pre-league-genius",
+        "displayName": "Schyler",
+        "summonerName": "league genius#NA1",
+        "role": "bot",
+        "rank": "Emerald",
+        "isCaptain": false
+      },
+      {
+        "id": "pre-trungy",
+        "displayName": "Trung",
+        "summonerName": "Trungy#NA1",
+        "role": "support",
+        "rank": "Diamond",
+        "isCaptain": false
+      }
+    ]
   },
   {
     "id": "team-ben",
@@ -37,7 +160,48 @@
     "motto": "",
     "wins": 0,
     "losses": 0,
-    "players": []
+    "players": [
+      {
+        "id": "ben-hamachi-crudo",
+        "displayName": "Jae Y.",
+        "summonerName": "hamachi crudo#fish",
+        "role": "top",
+        "rank": "Gold",
+        "isCaptain": false
+      },
+      {
+        "id": "ben-top10accountant",
+        "displayName": "Daniel C.",
+        "summonerName": "Top10Accountant#CPA",
+        "role": "jungle",
+        "rank": "Master",
+        "isCaptain": false
+      },
+      {
+        "id": "ben-beastmaker1000",
+        "displayName": "Ben H.",
+        "summonerName": "beastmaker1000#NA1",
+        "role": "mid",
+        "rank": "Platinum",
+        "isCaptain": true
+      },
+      {
+        "id": "ben-prodlax",
+        "displayName": "Derek M.",
+        "summonerName": "Prodlax#NA1",
+        "role": "bot",
+        "rank": "Gold",
+        "isCaptain": false
+      },
+      {
+        "id": "ben-smeeb",
+        "displayName": "Eugene/Yoojin K.",
+        "summonerName": "smeeb#NA1",
+        "role": "support",
+        "rank": "Diamond",
+        "isCaptain": false
+      }
+    ]
   },
   {
     "id": "team-aaron",
@@ -47,7 +211,48 @@
     "motto": "",
     "wins": 0,
     "losses": 0,
-    "players": []
+    "players": [
+      {
+        "id": "aar-ryan-xu",
+        "displayName": "Ryan X.",
+        "summonerName": "RYAN XU#NA1",
+        "role": "top",
+        "rank": "Diamond",
+        "isCaptain": false
+      },
+      {
+        "id": "aar-stacats",
+        "displayName": "Aaron",
+        "summonerName": "stacats#NA1",
+        "role": "jungle",
+        "rank": "Platinum",
+        "isCaptain": true
+      },
+      {
+        "id": "aar-oshoot",
+        "displayName": "Nicodemus D.",
+        "summonerName": "oshoot#NA1",
+        "role": "mid",
+        "rank": "Gold",
+        "isCaptain": false
+      },
+      {
+        "id": "aar-wx-bing-chilling",
+        "displayName": "Isaac H.",
+        "summonerName": "WX BiNG CHiLLiNG#NA1",
+        "role": "bot",
+        "rank": "Diamond",
+        "isCaptain": false
+      },
+      {
+        "id": "aar-ilyiu",
+        "displayName": "Dennis D.",
+        "summonerName": "Ilyiu#Dang",
+        "role": "support",
+        "rank": "Master",
+        "isCaptain": false
+      }
+    ]
   },
   {
     "id": "team-eliot",
@@ -57,6 +262,47 @@
     "motto": "",
     "wins": 0,
     "losses": 0,
-    "players": []
+    "players": [
+      {
+        "id": "eli-swooshoo",
+        "displayName": "Eliot L.",
+        "summonerName": "Swooshoo#4444",
+        "role": "top",
+        "rank": "Emerald",
+        "isCaptain": true
+      },
+      {
+        "id": "eli-gemi",
+        "displayName": "Anthony J.",
+        "summonerName": "Gemi#NA1",
+        "role": "jungle",
+        "rank": "Emerald",
+        "isCaptain": false
+      },
+      {
+        "id": "eli-alamode",
+        "displayName": "Andre A.",
+        "summonerName": "Alamode#NA2",
+        "role": "mid",
+        "rank": "Master",
+        "isCaptain": false
+      },
+      {
+        "id": "eli-ezrabezra",
+        "displayName": "Ezra H.",
+        "summonerName": "ezrabezra#0807",
+        "role": "bot",
+        "rank": "Platinum",
+        "isCaptain": false
+      },
+      {
+        "id": "eli-4givethemfather",
+        "displayName": "Cherin Y.",
+        "summonerName": "4givethemfather#8271",
+        "role": "support",
+        "rank": "Platinum",
+        "isCaptain": false
+      }
+    ]
   }
 ]
