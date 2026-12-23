@@ -30,9 +30,12 @@ new session can pick up where the last one stopped.
   a reserve) joined Team Preston in place of Nicolas Bourbaki, who moved
   to Team Elliot, and donkatsucombo left the tournament and was taken out
   of `players.csv`. Then Emmazing (Team Alan) and Prodlax (Team Ben) were
-  traded: Prodlax plays mid for Alan as his list says, PorcelainPlate takes
-  support (Alan's list names a "Dave Han", who did not sign up), and
-  Emmazing takes Prodlax's bot lane on Team Ben until Ben says otherwise.
+  traded: Prodlax plays mid for Alan as his list says, and Emmazing takes
+  Prodlax's bot lane on Team Ben until Ben says otherwise. Alan's "Dave
+  Han" is David H. (Snowsurfer0#NA1, added to `players.csv` from his OP.GG:
+  Silver 2 now, Gold 4 in 2025, about 77% mid and 20% bot). He plays
+  support for Alan in place of PorcelainPlate, who became a reserve, so
+  there are still exactly 30 non-reserves (the draft server needs that).
 
 ## Font
 
@@ -156,8 +159,8 @@ one line below it.
   bundled into the site (no API route). The user wants this one file to feed
   both this grid and the later draft page. As of 2026-12-06 it
   holds the real sign-ups: 30 players (six teams of five) and 3 reserves, who
-  get their own section (2 reserves since 2026-12-22, see the rosters note
-  above). The sign-up form's dates, comments and current rank
+  get their own section (3 again since 2026-12-22: meken left them,
+  PorcelainPlate joined; see the rosters note above). The sign-up form's dates, comments and current rank
   were left out on purpose, and last names cut to initials, because the whole
   file is published.
 
